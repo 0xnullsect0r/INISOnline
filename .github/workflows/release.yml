@@ -11,9 +11,9 @@ name: Release
 #   Play:    PLAY_SERVICE_ACCOUNT_JSON
 #   macOS:   APPLE_CERT_P12, APPLE_CERT_PASSWORD (Developer ID Application), APPLE_ID,
 #            APPLE_APP_PASSWORD, APPLE_TEAM_ID (notarization)
-#   iOS:     IOS_DIST_P12, IOS_DIST_P12_PASSWORD (Apple Distribution cert — the one missing piece),
-#            APPLE_PROVISIONING_PROFILE (App Store profile "INIS Online", already set) or
-#            IOS_PROVISIONING_PROFILE; TestFlight upload via ASC_API_KEY_* or APPLE_ID + APPLE_APP_PASSWORD
+#   iOS:     IOS_DIST_P12, IOS_DIST_P12_PASSWORD (Apple Distribution cert K4726P9AAT),
+#            IOS_PROVISIONING_PROFILE (App Store profile "INIS Online App Store"; APPLE_PROVISIONING_PROFILE
+#            is the old, now-invalid one); TestFlight upload via ASC_API_KEY_* (else APPLE_ID + APPLE_APP_PASSWORD)
 on:
   push:
     tags: ["v*"]

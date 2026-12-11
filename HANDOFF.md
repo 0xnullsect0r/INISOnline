@@ -3,6 +3,23 @@
 Newest entry first. `transfer.md` is the older, deeper design handoff (phases, engine
 contract, conventions); this file tracks the publishing work and what is really done.
 
+## 2026-12-10 night (Claude Code): App Store Connect API key, iOS signing
+
+- Signed in to App Store Connect in Ari's Brave (SMS code; the browser is now **trusted**, so no
+  more codes there). From now on everything Apple goes through the **API key** instead.
+- **API key** "INIS Online CI" (Team key, App Manager), Key ID `R9477ZYG6X`, issuer
+  `e3f301c3-ed01-43e1-ac76-3645c1898d6c`. Secrets `ASC_API_KEY_P8` (base64), `ASC_API_KEY_ID`,
+  `ASC_API_KEY_ISSUER_ID`. Local `~/.appstoreconnect/private_keys/AuthKey_R9477ZYG6X.p8`; backup in
+  Pass **Personal** "App Store Connect API key - INIS Online CI" (the Shared vault is read-only to the CLI).
+- **iOS signing**: the team was at the 3 Distribution-cert limit, and nobody had the private key
+  for 3MG443TL7R (the cert behind the old "INIS Online" profile; `APPLE_CERT_P12` is Developer ID only).
+  Revoked it, created **Apple Distribution K4726P9AAT** (exp 2027-12-11; key generated here) and
+  profile **"INIS Online App Store"** 36J38CYLD7 (uuid ce5a6438-…). Secrets `IOS_DIST_P12`,
+  `IOS_DIST_P12_PASSWORD`, `IOS_PROVISIONING_PROFILE`. Local `~/.appstoreconnect/ios-dist/`; backup
+  in Pass Personal "INIS Online iOS Apple Distribution cert (p12)". The Enclave cert (3R9NT5HHXT)
+  and the unused PN74WRKHA9 were left alone.
+- Dry run v1.2.1-rc.1: iOS **ARCHIVE + EXPORT SUCCEEDED**. A non-prerelease tag uploads to TestFlight.
+
 ## 2026-12-10 late (Claude Code): brand, v1.2.0, Google Play
 
 - **Brand**: violet cairn icons from nullsector-brand f778adb on every platform (`game/icon.svg`,
