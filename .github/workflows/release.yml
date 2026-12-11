@@ -11,8 +11,9 @@ name: Release
 #   Play:    PLAY_SERVICE_ACCOUNT_JSON
 #   macOS:   APPLE_CERT_P12, APPLE_CERT_PASSWORD (Developer ID Application), APPLE_ID,
 #            APPLE_APP_PASSWORD, APPLE_TEAM_ID (notarization)
-#   iOS:     IOS_DIST_P12, IOS_DIST_P12_PASSWORD, IOS_PROVISIONING_PROFILE (App Store),
-#            ASC_API_KEY_P8, ASC_API_KEY_ID, ASC_API_KEY_ISSUER_ID (TestFlight upload)
+#   iOS:     IOS_DIST_P12, IOS_DIST_P12_PASSWORD (Apple Distribution cert — the one missing piece),
+#            APPLE_PROVISIONING_PROFILE (App Store profile "INIS Online", already set) or
+#            IOS_PROVISIONING_PROFILE; TestFlight upload via ASC_API_KEY_* or APPLE_ID + APPLE_APP_PASSWORD
 on:
   push:
     tags: ["v*"]
@@ -325,7 +326,9 @@ jobs:
         env:
           IOS_DIST_P12: ${{ secrets.IOS_DIST_P12 }}
           IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
-          IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+          IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE || secrets.APPLE_PROVISIONING_PROFILE }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_KEY_ISSUER_ID: ${{ secrets.ASC_API_KEY_ISSUER_ID }}
@@ -366,11 +369,18 @@ jobs:
             -exportOptionsPlist "$RUNNER_TEMP/export.plist"
           mkdir -p "$GITHUB_WORKSPACE/dist-ios"
           cp "$RUNNER_TEMP"/ipa/*.ipa "$GITHUB_WORKSPACE/dist-ios/INISOnline-${TAG#v}-ios.ipa"
-          if [ -n "$ASC_API_KEY_P8" ] && [ "${{ github.event_name }}" = push ]; then
-            mkdir -p ~/.appstoreconnect/private_keys
-            echo "$ASC_API_KEY_P8" | base64 -d > ~/.appstoreconnect/private_keys/AuthKey_$ASC_API_KEY_ID.p8
-            xcrun altool --upload-app -f "$GITHUB_WORKSPACE/dist-ios/"*.ipa -t ios \
-              --apiKey "$ASC_API_KEY_ID" --apiIssuer "$ASC_API_KEY_ISSUER_ID" || echo "::warning::TestFlight upload failed"
+          if [ "${{ github.event_name }}" = push ] && [[ "$TAG" != *-* ]]; then
+            IPA=$(ls "$GITHUB_WORKSPACE/dist-ios/"*.ipa)
+            if [ -n "$ASC_API_KEY_P8" ]; then
+              mkdir -p ~/.appstoreconnect/private_keys
+              echo "$ASC_API_KEY_P8" | base64 -d > ~/.appstoreconnect/private_keys/AuthKey_$ASC_API_KEY_ID.p8
+              xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_API_KEY_ID" --apiIssuer "$ASC_API_KEY_ISSUER_ID" \
+                || echo "::warning::TestFlight upload failed"
+            elif [ -n "$APPLE_APP_PASSWORD" ]; then
+              # Same Apple ID + app-specific password the macOS notarization uses.
+              xcrun altool --upload-app -f "$IPA" -t ios -u "$APPLE_ID" -p "$APPLE_APP_PASSWORD" \
+                || echo "::warning::TestFlight upload failed"
+            fi
           fi
       - name: Clean up
         if: ${{ always() }}
@@ -399,6 +409,7 @@ jobs:
                    "INISOnline-$V-windows-x64.zip" "INISOnline-$V-macos.dmg" "INISOnline-$V-android.apk" "INISOnline-$V-android.aab"; do
             [ -s "dist/$f" ] || { echo "::error::missing $f"; exit 1; }
           done
+          rm -f dist/*.wixpdb
           (cd dist && sha256sum * > SHA256SUMS)
           cat dist/SHA256SUMS
       - uses: softprops/action-gh-release@v2
