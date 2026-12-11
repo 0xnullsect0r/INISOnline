@@ -277,6 +277,30 @@ jobs:
         with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
       - uses: chickensoft-games/setup-godot@v2
         with: { version: "${{ env.GODOT_VERSION }}", use-dotnet: true, include-templates: true }
+      - name: Apple signing inventory (metadata only)
+        env:
+          APPLE_PROVISIONING_PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE }}
+          APPLE_CERT_P12: ${{ secrets.APPLE_CERT_P12 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+        run: |
+          for v in APPLE_PROVISIONING_PROFILE IOS_PROVISIONING_PROFILE; do
+            [ -n "${!v}" ] || { echo "$v: not set"; continue; }
+            echo "${!v}" | base64 -d > "$RUNNER_TEMP/p.mobileprovision" 2>/dev/null || { echo "$v: not base64"; continue; }
+            security cms -D -i "$RUNNER_TEMP/p.mobileprovision" > "$RUNNER_TEMP/p.plist" 2>/dev/null || { echo "$v: not a profile"; continue; }
+            echo "$v: name=$(plutil -extract Name raw "$RUNNER_TEMP/p.plist") platform=$(plutil -extract Platform.0 raw "$RUNNER_TEMP/p.plist") \
+          appid=$(plutil -extract Entitlements.application-identifier raw "$RUNNER_TEMP/p.plist" 2>/dev/null) \
+          expires=$(plutil -extract ExpirationDate raw "$RUNNER_TEMP/p.plist") \
+          devices=$(plutil -extract ProvisionedDevices raw "$RUNNER_TEMP/p.plist" 2>/dev/null | head -c 3 || echo none)"
+          done
+          if [ -n "$APPLE_CERT_P12" ]; then
+            KC=$RUNNER_TEMP/inv.keychain-db; security create-keychain -p x "$KC"; security unlock-keychain -p x "$KC"
+            echo "$APPLE_CERT_P12" | base64 -d > "$RUNNER_TEMP/c.p12"
+            security import "$RUNNER_TEMP/c.p12" -P "$APPLE_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KC" >/dev/null
+            echo "APPLE_CERT_P12 identities:"; security find-identity -v -p codesigning "$KC" | sed -E 's/[0-9A-F]{40}/<sha1>/'
+            security delete-keychain "$KC"
+          fi
+          rm -f "$RUNNER_TEMP"/p.* "$RUNNER_TEMP/c.p12"
       - name: Export Xcode project
         env:
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
