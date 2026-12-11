@@ -36,12 +36,12 @@ public partial class GameHud : Screen
         AddChild(Ui.Background());
 
         var margin = new MarginContainer();
-        margin.SetAnchorsPreset(LayoutPreset.FullRect);
+        margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         foreach (var side in new[] { "left", "right", "top", "bottom" })
             margin.AddThemeConstantOverride($"margin_{side}", 24);
         AddChild(margin);
 
-        var root = new VBoxContainer();
+        var root = new VBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         root.AddThemeConstantOverride("separation", 12);
         margin.AddChild(root);
 
@@ -111,8 +111,16 @@ public partial class GameHud : Screen
         panel.AddChild(col);
         col.AddChild(Ui.Body("Action Log", Palette.Gold));
 
-        _logScroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        _logLabel = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
+        _logScroll = new ScrollContainer
+        {
+            SizeFlagsVertical = SizeFlags.ExpandFill,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        _logLabel = new Label
+        {
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
         _logLabel.AddThemeColorOverride("font_color", Palette.Cream);
         _logScroll.AddChild(_logLabel);
         col.AddChild(_logScroll);
@@ -182,9 +190,12 @@ public partial class GameHud : Screen
             var marks = string.Concat(
                 player == s.Brenn ? " ♚" : "",
                 player.HasPretenderToken ? " ✦" : "");
-            row.AddChild(Ui.Body(
+            var info = Ui.Body(
                 $"{_source.SeatName(player.PlayerId)}{marks}\nclans {player.ClanReserve} · deeds {player.Deeds} · hand {player.Hand.Count}",
-                isCurrent ? Palette.GoldBright : Palette.Cream));
+                isCurrent ? Palette.GoldBright : Palette.Cream);
+            // A wrapping label in an HBox gets zero width unless it expands (one glyph per line).
+            info.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(info);
             _banners.AddChild(row);
         }
     }

@@ -32,7 +32,7 @@ public partial class LanHostScreen : Screen
     {
         AddChild(Ui.Background());
         _column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        _column.SetAnchorsPreset(LayoutPreset.Center);
+        Ui.Center(_column);
         _column.AddThemeConstantOverride("separation", 14);
         AddChild(_column);
         BuildSetup();

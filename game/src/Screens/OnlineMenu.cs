@@ -18,7 +18,7 @@ public partial class OnlineMenu : Screen
         AddChild(Ui.Background());
 
         var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        column.SetAnchorsPreset(LayoutPreset.Center);
+        Ui.Center(column);
         column.AddThemeConstantOverride("separation", 12);
         AddChild(column);
 

@@ -38,7 +38,7 @@ public partial class GameSetup : Screen
         AddChild(Ui.Background());
 
         var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        column.SetAnchorsPreset(LayoutPreset.Center);
+        Ui.Center(column);
         column.AddThemeConstantOverride("separation", 18);
         AddChild(column);
 

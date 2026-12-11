@@ -13,16 +13,16 @@ public abstract partial class Overlay : Control
 
     public override void _Ready()
     {
-        SetAnchorsPreset(LayoutPreset.FullRect);
+        SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Stop;
 
         var dim = new ColorRect { Color = new Color(0, 0, 0, 0.55f) };
-        dim.SetAnchorsPreset(LayoutPreset.FullRect);
+        dim.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         dim.MouseFilter = MouseFilterEnum.Stop;
         AddChild(dim);
 
         var panel = new PanelContainer();
-        panel.SetAnchorsPreset(LayoutPreset.Center);
+        Ui.Center(panel);
         AddChild(panel);
 
         Body = new VBoxContainer { CustomMinimumSize = new Vector2(460, 0) };

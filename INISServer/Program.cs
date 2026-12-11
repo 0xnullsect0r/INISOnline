@@ -8,6 +8,23 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 
+// Container healthcheck: `dotnet INISServer.dll --healthcheck` probes /health on the local
+// listener and exits 0/1. The runtime image has no wget/curl, so the binary checks itself.
+if (args.Contains("--healthcheck"))
+{
+    var port = Environment.GetEnvironmentVariable("INIS_HEALTH_PORT") ?? "8080";
+    try
+    {
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+        var res = await http.GetAsync($"http://127.0.0.1:{port}/health");
+        return res.IsSuccessStatusCode ? 0 : 1;
+    }
+    catch
+    {
+        return 1;
+    }
+}
+
 var builder = WebApplication.CreateBuilder(args);
 
 // ---- Configuration ----
@@ -77,6 +94,13 @@ using (var scope = app.Services.CreateScope())
         db.Database.EnsureCreated();
 }
 
+// Behind the INIS website the server is mounted at /api (inis.aricummings.com/api/...).
+// UsePathBase strips the prefix when present and leaves bare paths alone, so the legacy
+// host (inis.nullsect0r.dev, root paths) keeps working for already-installed clients.
+var pathBase = app.Configuration["PATH_BASE"] ?? "/api";
+if (!string.IsNullOrEmpty(pathBase))
+    app.UsePathBase(pathBase);
+
 app.UseCors();
 app.UseWebSockets();
 app.UseAuthentication();
@@ -94,6 +118,7 @@ app.MapLobbyEndpoints();
 app.MapGameEndpoints();
 
 app.Run();
+return 0;
 
 /// <summary>Exposed so the integration-test <c>WebApplicationFactory</c> can host the app.</summary>
 public partial class Program;

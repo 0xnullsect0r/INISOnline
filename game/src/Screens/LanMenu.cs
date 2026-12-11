@@ -12,7 +12,7 @@ public partial class LanMenu : Screen
         AddChild(Ui.Background());
 
         var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        column.SetAnchorsPreset(LayoutPreset.Center);
+        Ui.Center(column);
         column.AddThemeConstantOverride("separation", 14);
         AddChild(column);
 

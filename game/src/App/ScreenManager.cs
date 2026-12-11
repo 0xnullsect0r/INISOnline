@@ -10,12 +10,12 @@ public partial class ScreenManager : Control
 {
     private Screen? _current;
 
-    public override void _Ready() => SetAnchorsPreset(LayoutPreset.FullRect);
+    public override void _Ready() => SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
 
     public void Show(Screen next)
     {
         next.Nav = this;
-        next.SetAnchorsPreset(LayoutPreset.FullRect);
+        next.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         next.Modulate = new Color(1, 1, 1, 0);
         AddChild(next);
 

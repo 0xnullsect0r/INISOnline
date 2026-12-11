@@ -7,7 +7,7 @@ config_version=5
 
 config/name="INIS Online"
 config/version="0.1.0"
-config/server_url="https://inis.nullsect0r.dev"
+config/server_url="https://inis.aricummings.com/api"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.4", "C#", "Forward Plus")
 config/icon="res://icon.svg"
@@ -35,7 +35,8 @@ window/handheld/orientation="landscape"
 [rendering]
 
 renderer/rendering_method="forward_plus"
-renderer/rendering_method.mobile="mobile"
+renderer/rendering_method.mobile="gl_compatibility"
+rendering_device/fallback_to_opengl3=true
 ; Required by Godot 4.4 to export for macOS arm64 / universal (and Android / iOS).
 ; With this off, the macOS export tool refuses to run for anything but x86_64.
 textures/vram_compression/import_etc2_astc=true

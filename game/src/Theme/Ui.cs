@@ -5,6 +5,15 @@ namespace INISOnline.Theme;
 /// <summary>Factory helpers for the reusable UI building blocks (headings, buttons, panels).</summary>
 public static class Ui
 {
+    /// <summary>Centres a control in its parent at any resolution/aspect: centre anchors, zero
+    /// offsets, growing both ways from the middle (so its own size never shifts it off-centre).</summary>
+    public static void Center(Control c)
+    {
+        c.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.Center);
+        c.GrowHorizontal = Control.GrowDirection.Both;
+        c.GrowVertical = Control.GrowDirection.Both;
+    }
+
     public static Label Title(string text)
     {
         var l = new Label { Text = text, HorizontalAlignment = HorizontalAlignment.Center };
@@ -57,14 +66,14 @@ public static class Ui
     public static Control Background()
     {
         var root = new Control();
-        root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
 
         var fill = new ColorRect { Color = Palette.Slate };
-        fill.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        fill.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         root.AddChild(fill);
 
         var glow = new ColorRect { Color = Palette.SlateLight, MouseFilter = Control.MouseFilterEnum.Ignore };
-        glow.SetAnchorsPreset(Control.LayoutPreset.Center);
+        Ui.Center(glow);
         glow.CustomMinimumSize = new Vector2(900, 600);
         glow.PivotOffset = new Vector2(450, 300);
         root.AddChild(glow);
