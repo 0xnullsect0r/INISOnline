@@ -1,38 +1,40 @@
 name: Release
 
-# Tag-driven release pipeline: pushing a version tag (e.g. v0.1.0) builds the desktop
-# installers (Linux Flatpak, Windows MSI, macOS DMG) and the server image, then attaches
-# them to a GitHub Release. The per-push CI in ci.yml remains the build/test gate.
+# Tag-driven release: pushing vX.Y.Z builds every client (Linux tarball + Flatpak, Windows
+# MSI + zip, macOS DMG, Android APK + AAB, iOS Xcode build), the server image, and publishes
+# a GitHub Release with SHA256SUMS. The AAB then goes to Google Play (track from the
+# PLAY_TRACK variable, default "internal"). A tag with a suffix (v1.2.0-rc.1) publishes a
+# pre-release and skips Play. ci.yml remains the per-push build/test gate.
 #
-# Mobile (iOS / Android) is NOT built here — store submission needs manual metadata,
-# screenshots, and review. See docs/release-mobile.md for the iOS + Android process.
+# Signing secrets (each optional; without them that platform ships unsigned / is skipped):
+#   Android: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#   Play:    PLAY_SERVICE_ACCOUNT_JSON
+#   macOS:   APPLE_CERT_P12, APPLE_CERT_PASSWORD (Developer ID Application), APPLE_ID,
+#            APPLE_APP_PASSWORD, APPLE_TEAM_ID (notarization)
+#   iOS:     IOS_DIST_P12, IOS_DIST_P12_PASSWORD, IOS_PROVISIONING_PROFILE (App Store),
+#            ASC_API_KEY_P8, ASC_API_KEY_ID, ASC_API_KEY_ISSUER_ID (TestFlight upload)
 on:
   push:
     tags: ["v*"]
-  # Manual dispatch for pipeline validation. Requires a `version` input that stands
-  # in for the tag name (used as the docker image tag, GitHub Release name, etc.).
-  # Real releases still go through the tag-push path above.
   workflow_dispatch:
     inputs:
       version:
-        description: "Release version (e.g., v0.1.0-rc1). Used as image tag + release name."
+        description: "Version to build (e.g. v1.1.0-rc.1). Dispatch runs never publish."
         required: true
         default: "v0.0.0-dev"
-      draft_release:
-        description: "Publish the GitHub Release as a draft (recommended for validation runs)."
-        type: boolean
-        default: true
 
 permissions:
-  contents: write   # create the GitHub Release
-  packages: write   # push the server image to GHCR
+  contents: write
+  packages: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
-  GODOT_VERSION: 4.4.0
+  GODOT_VERSION: 4.4.1
   DOTNET_VERSION: "10.0.x"
-  # RELEASE_VERSION resolves to the tag on a real push, or the workflow_dispatch
-  # input on a manual run. Jobs use this instead of GITHUB_REF_NAME directly.
-  RELEASE_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+  TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
 
 jobs:
   # ---------------------------------------------------------------- server image
@@ -46,313 +48,361 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build & push
+      - name: Build, check health, push
         run: |
-          # GHCR requires the image path (owner/repo/image) to be all lowercase.
-          # github.repository is "0xnullsect0r/INISOnline" (mixed case) — lowercase it.
           IMAGE=ghcr.io/$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')/inisserver
-          TAG=${RELEASE_VERSION}
-          docker build -f INISServer/Dockerfile -t "$IMAGE:$TAG" -t "$IMAGE:latest" .
+          docker build -f INISServer/Dockerfile -t "$IMAGE:$TAG" .
+          # The image must come up healthy on a read-only root, non-root, with its own check.
+          docker network create t
+          docker run -d --name pg --network t -e POSTGRES_DB=inis -e POSTGRES_USER=inis -e POSTGRES_PASSWORD=pw postgres:17-alpine
+          sleep 8
+          docker run -d --name srv --network t --read-only --tmpfs /tmp --cap-drop ALL \
+            -e Jwt__SigningKey=$(openssl rand -base64 48) \
+            -e ConnectionStrings__Postgres="Host=pg;Database=inis;Username=inis;Password=pw" "$IMAGE:$TAG"
+          for i in $(seq 30); do
+            s=$(docker inspect srv --format '{{.State.Health.Status}}'); echo "health: $s"
+            [ "$s" = healthy ] && break; sleep 3
+          done
+          [ "$(docker inspect srv --format '{{.State.Health.Status}}')" = healthy ] || { docker logs srv; exit 1; }
+          [ "${{ github.event_name }}" = push ] || exit 0
+          push() { for a in 1 2 3 4 5; do docker push "$1" && return 0; sleep $((a*a*2)); done; return 1; }
+          push "$IMAGE:$TAG"
+          if [[ "$TAG" != *-* ]]; then docker tag "$IMAGE:$TAG" "$IMAGE:latest"; push "$IMAGE:latest"; fi
 
-          # GHCR intermittently returns "unknown blob" during concurrent layer
-          # uploads (transient dedup race). Retry each push with exponential backoff.
-          push_with_retry() {
-            local ref="$1"
-            for attempt in 1 2 3 4 5; do
-              if docker push "$ref"; then return 0; fi
-              echo "::warning::docker push $ref failed on attempt $attempt (GHCR transient); retrying..."
-              sleep $((attempt * attempt * 2))
-            done
-            echo "::error::docker push $ref failed after 5 attempts."
-            return 1
-          }
-          push_with_retry "$IMAGE:$TAG"
-          push_with_retry "$IMAGE:latest"
-
-  # ---------------------------------------------------------------- Linux (.flatpak)
-  linux-flatpak:
-    name: Linux Flatpak
+  # ---------------------------------------------------------------- Linux
+  linux:
+    name: Linux (tar.gz + Flatpak)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-      - name: Setup Godot (.NET) + export templates
-        uses: chickensoft-games/setup-godot@v2
-        with:
-          version: ${{ env.GODOT_VERSION }}
-          use-dotnet: true
-          include-templates: true
-      - name: Install flatpak + flatpak-builder + runtime + librsvg
-        # flatpak-github-actions/flatpak-builder@v6 does NOT install flatpak-builder
-        # itself (it can run inside a freedesktop-sdk container, which we don't use
-        # here because we also need dotnet + Godot). Install it explicitly.
-        # Also pre-install the runtime + SDK as --system with sudo — the action
-        # invokes `flatpak install --system` as the runner user, which lacks Polkit
-        # system-helper access, so if the runtime isn't already there it fails with
-        # "Flatpak system operation Deploy not allowed for user".
+        with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
+      - uses: chickensoft-games/setup-godot@v2
+        with: { version: "${{ env.GODOT_VERSION }}", use-dotnet: true, include-templates: true }
+      - name: Tools
         run: |
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder librsvg2-bin
-          sudo flatpak remote-add --if-not-exists flathub \
-            https://flathub.org/repo/flathub.flatpakrepo
-          sudo flatpak install --system -y --noninteractive flathub \
-            org.freedesktop.Platform//24.08 \
-            org.freedesktop.Sdk//24.08
-      - name: Build C# (export config)
-        run: dotnet build game/INISOnline.sln -c ExportRelease
-      - name: Export Linux binary
+          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+          sudo flatpak install --system -y --noninteractive flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
+      - name: Export
         run: |
-          STAGING=packaging/linux/export-staging
-          mkdir -p "$STAGING"
-          godot --headless --path game --export-release "Linux" \
-            "$GITHUB_WORKSPACE/$STAGING/INISOnline.x86_64"
-      - name: Stage launcher, desktop entry, metadata, icon
-        run: |
-          STAGING=packaging/linux/export-staging
-          cp packaging/linux/INISOnline.sh "$STAGING/"
-          cp packaging/linux/com.aricummings.INISOnline.desktop "$STAGING/"
-          cp packaging/linux/com.aricummings.INISOnline.metainfo.xml "$STAGING/"
-          rsvg-convert -w 256 -h 256 game/icon.svg -o "$STAGING/icon.png"
-      - name: Build Flatpak
-        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+          V=${TAG#v}; python3 tools/set-version.py "$V"
+          dotnet build game/INISOnline.sln -c ExportRelease
+          S=packaging/linux/export-staging; mkdir -p "$S" dist
+          godot --headless --path game --export-release "Linux" "$GITHUB_WORKSPACE/$S/INISOnline.x86_64"
+          test -s "$S/INISOnline.x86_64"
+          cp packaging/linux/INISOnline.sh packaging/linux/com.aricummings.INISOnline.desktop packaging/linux/com.aricummings.INISOnline.metainfo.xml "$S/"
+          rsvg-convert -w 256 -h 256 game/icon.svg -o "$S/icon.png"
+          # Portable tarball (no Flatpak needed).
+          T=INISOnline-$V-linux-x86_64; mkdir -p "/tmp/$T"
+          cp -a "$S"/INISOnline.x86_64 "$S"/data_INISOnline_* "$S/icon.png" "/tmp/$T/" 2>/dev/null || cp -a "$S"/INISOnline.x86_64 "/tmp/$T/"
+          tar -C /tmp -czf "dist/$T.tar.gz" "$T"
+      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
           bundle: INISOnline.flatpak
           manifest-path: packaging/linux/com.aricummings.INISOnline.yml
           cache-key: flatpak-builder-${{ github.sha }}
+          upload-artifact: false
+      - run: mv INISOnline.flatpak "dist/INISOnline-${TAG#v}-linux.flatpak"
       - uses: actions/upload-artifact@v4
-        with:
-          name: inis-linux-flatpak
-          path: INISOnline.flatpak
+        with: { name: linux, path: dist/* }
 
-  # ---------------------------------------------------------------- Windows (.msi)
-  windows-msi:
-    name: Windows MSI
+  # ---------------------------------------------------------------- Windows
+  windows:
+    name: Windows (MSI + zip)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+        with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
       - uses: chickensoft-games/setup-godot@v2
-        with:
-          version: ${{ env.GODOT_VERSION }}
-          use-dotnet: true
-          include-templates: true
-      - name: Build C# (export config)
-        run: dotnet build game/INISOnline.sln -c ExportRelease
-      - name: Export Windows binary
+        with: { version: "${{ env.GODOT_VERSION }}", use-dotnet: true, include-templates: true }
+      - name: Export
         shell: bash
         run: |
-          mkdir -p publish
-          godot --headless --path game --export-release "Windows Desktop" \
-            "$GITHUB_WORKSPACE/publish/INISOnline.exe"
-      - name: Install WiX
-        # Pin to v5 — v7 requires accepting the OSMF EULA (WIX7015). v5 supports the
-        # `<Files Include>` harvester used by INISOnline.wxs.
-        run: dotnet tool install --global wix --version 5.0.2
-      - name: Build MSI
-        run: wix build packaging/windows/INISOnline.wxs -d ExportDir=publish -o INISOnline.msi
+          V=${TAG#v}; python tools/set-version.py "$V"
+          dotnet build game/INISOnline.sln -c ExportRelease
+          mkdir -p publish dist
+          godot --headless --path game --export-release "Windows Desktop" "$GITHUB_WORKSPACE/publish/INISOnline.exe"
+          test -s publish/INISOnline.exe
+          ls -la publish
+          (cd publish && 7z a -tzip "../dist/INISOnline-$V-windows-x64.zip" . >/dev/null)
+      - name: MSI
+        shell: bash
+        run: |
+          V=${TAG#v}
+          dotnet tool install --global wix --version 5.0.2
+          # ExportDir must be absolute: a relative one resolves against the .wxs folder, which
+          # harvested nothing and shipped an empty 36 KB MSI up to v1.0.10.
+          wix build packaging/windows/INISOnline.wxs -arch x64 -d "ExportDir=$GITHUB_WORKSPACE\\publish" -o "dist/INISOnline-$V-windows-x64.msi"
+          SIZE=$(stat -c %s "dist/INISOnline-$V-windows-x64.msi"); echo "MSI size $SIZE"
+          [ "$SIZE" -gt 10000000 ] || { echo "::error::MSI is only $SIZE bytes: the export was not harvested"; exit 1; }
       - uses: actions/upload-artifact@v4
-        with:
-          name: inis-windows-msi
-          path: INISOnline.msi
+        with: { name: windows, path: dist/* }
 
-  # ---------------------------------------------------------------- macOS (.dmg)
-  # Signed + notarized DMG for direct distribution (NOT the Mac App Store).
-  # Needs a "Developer ID Application" certificate; see docs/build.md.
-  macos-dmg:
-    name: macOS DMG
+  # ---------------------------------------------------------------- macOS
+  macos:
+    name: macOS (DMG)
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
+        with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
       - uses: chickensoft-games/setup-godot@v2
-        with:
-          version: ${{ env.GODOT_VERSION }}
-          use-dotnet: true
-          include-templates: true
-      - name: Install Apple signing certificate
+        with: { version: "${{ env.GODOT_VERSION }}", use-dotnet: true, include-templates: true }
+      - name: Signing identity (Developer ID)
+        id: sign
         env:
           APPLE_CERT_P12: ${{ secrets.APPLE_CERT_P12 }}
           APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
         run: |
-          if [ -z "$APPLE_CERT_P12" ]; then
-            echo "::error::APPLE_CERT_P12 secret is empty. Set it to \`base64 -w0 cert.p12\`."
-            exit 1
-          fi
-          if [ -z "$APPLE_CERT_PASSWORD" ]; then
-            echo "::warning::APPLE_CERT_PASSWORD is empty — treating the .p12 as unencrypted."
-          fi
-          CERT_PATH=$RUNNER_TEMP/certificate.p12
-          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
-          KEYCHAIN_PASSWORD=$(openssl rand -hex 16)
-          echo "$APPLE_CERT_P12" | base64 --decode > "$CERT_PATH"
-          # No openssl preflight: Keychain-exported .p12 files use legacy RC2/3DES which
-          # openssl 3.x refuses by default (needs `-legacy`), and `security import` below
-          # is the source of truth anyway — if it fails, the message is clear enough.
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security import "$CERT_PATH" -P "$APPLE_CERT_PASSWORD" -A -t cert -f pkcs12 \
-            -k "$KEYCHAIN_PATH"
-          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASSWORD" \
-            "$KEYCHAIN_PATH"
-          # Put the temp keychain first in the search list so codesign finds our cert.
-          security list-keychains -d user -s "$KEYCHAIN_PATH" login.keychain
-          # Discover the Developer ID identity from the just-installed cert and inject it
-          # into the Godot macOS export preset (empty string in the repo — filled per-build).
-          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" \
-            | awk -F'"' '/Developer ID Application/ {print $2; exit}')
-          if [ -z "$IDENTITY" ]; then
-            echo "::error::No 'Developer ID Application' identity found in APPLE_CERT_P12."
-            security find-identity -v -p codesigning "$KEYCHAIN_PATH" || true
-            exit 1
-          fi
-          echo "Signing identity: $IDENTITY"
-          # Inject the Developer ID identity into the macOS export preset (empty in the
-          # repo — filled per-build from the just-installed cert).
-          /usr/bin/sed -i.bak "s|codesign/identity=\"\"|codesign/identity=\"$IDENTITY\"|" \
-            game/export_presets.cfg
-          rm -f game/export_presets.cfg.bak
-      - name: Build C# (export config)
-        run: dotnet build game/INISOnline.sln -c ExportRelease
-      - name: Export macOS (.dmg)
-        run: |
-          mkdir -p build/macos
-          godot --headless --path game --export-release "macOS" \
-            "$GITHUB_WORKSPACE/build/macos/INISOnline.dmg"
-      - name: Deep-sign the exported bundle
-        # Godot's macOS export signs the outer .app but does NOT recursively re-sign
-        # the nested .NET native dylibs it drops in Contents/Resources/data_*/. The
-        # notary rejects those as "not signed with a valid Developer ID certificate"
-        # / "signature does not include a secure timestamp". Fix: unpack the DMG,
-        # `codesign --deep --force --timestamp --options=runtime` every Mach-O inside,
-        # then repackage.
+          if [ -z "$APPLE_CERT_P12" ]; then echo "::warning::No APPLE_CERT_P12: unsigned DMG"; echo "identity=" >> "$GITHUB_OUTPUT"; exit 0; fi
+          KC=$RUNNER_TEMP/app-signing.keychain-db; KP=$(openssl rand -hex 16)
+          echo "$APPLE_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KP" "$KC"; security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KP" "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -P "$APPLE_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KP" "$KC"
+          security list-keychains -d user -s "$KC" login.keychain
+          ID=$(security find-identity -v -p codesigning "$KC" | awk -F'"' '/Developer ID Application/ {print $2; exit}')
+          [ -n "$ID" ] || { echo "::error::no Developer ID Application identity in APPLE_CERT_P12"; exit 1; }
+          echo "identity=$ID" >> "$GITHUB_OUTPUT"
+      - name: Export
         env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          IDENTITY: ${{ steps.sign.outputs.identity }}
         run: |
-          DMG="$GITHUB_WORKSPACE/build/macos/INISOnline.dmg"
-          WORK=$RUNNER_TEMP/macos-resign
-          mkdir -p "$WORK"
-
-          IDENTITY=$(security find-identity -v -p codesigning \
-            $RUNNER_TEMP/app-signing.keychain-db \
-            | awk -F'"' '/Developer ID Application/ {print $2; exit}')
-          echo "Deep-signing with: $IDENTITY"
-
-          # Convert compressed DMG to a read-write copy, mount, sync .app out, unmount.
-          hdiutil convert "$DMG" -format UDRW -o "$WORK/rw.dmg"
-          MOUNT=$WORK/mount
-          mkdir -p "$MOUNT"
-          hdiutil attach "$WORK/rw.dmg" -mountpoint "$MOUNT" -nobrowse -noverify -noautoopen
-          APP_NAME=$(ls "$MOUNT" | grep '\.app$' | head -1)
-          cp -a "$MOUNT/$APP_NAME" "$WORK/"
-          hdiutil detach "$MOUNT" -force
-
-          APP="$WORK/$APP_NAME"
-
-          # Sign every Mach-O binary inside, detected by `file` rather than extension
-          # (catches things like .NET's `createdump` — no extension, not in
-          # Contents/MacOS/). Emit "<depth>\t<path>" so we can `sort -rn` deepest-
-          # first and `awk -F\t` to strip the depth cleanly (paths contain spaces;
-          # wc -c on macOS emits leading whitespace, so cut -d' ' doesn't work).
-          # --force replaces the rcodesign placeholder signature, --options=runtime
-          # enables hardened runtime, --timestamp adds Apple's secure timestamp —
-          # both required for notarization.
-          find "$APP" -type f -print0 \
-            | while IFS= read -r -d '' f; do
-                if file "$f" 2>/dev/null | grep -q "Mach-O"; then
-                  depth=$(printf '%s' "$f" | tr -cd '/' | wc -c | tr -d ' ')
-                  printf '%s\t%s\n' "$depth" "$f"
-                fi
-              done \
-            | sort -rn \
-            | awk '{ i=index($0, "\t"); print substr($0, i+1) }' \
-            | while IFS= read -r f; do
-                echo "codesign: $f"
-                codesign --force --timestamp --options=runtime \
-                         --sign "$IDENTITY" "$f"
-              done
-          # Finally re-sign the bundle itself.
-          codesign --force --deep --timestamp --options=runtime \
-                   --sign "$IDENTITY" "$APP"
-          # Verify locally before shipping to Apple.
-          codesign --verify --deep --strict --verbose=2 "$APP"
-
-          # Rebuild the .dmg from the re-signed .app.
-          rm -f "$DMG"
-          hdiutil create -volname "INIS Online" -srcfolder "$APP" \
-            -ov -format UDZO "$DMG"
-      - name: Notarize + staple
+          V=${TAG#v}; python3 tools/set-version.py "$V"
+          if [ -n "$IDENTITY" ]; then
+            /usr/bin/sed -i '' "s|codesign/identity=\"\"|codesign/identity=\"$IDENTITY\"|" game/export_presets.cfg
+          else
+            /usr/bin/sed -i '' 's|^codesign/codesign=1|codesign/codesign=0|' game/export_presets.cfg
+          fi
+          dotnet build game/INISOnline.sln -c ExportRelease
+          mkdir -p build
+          godot --headless --path game --export-release "macOS" "$GITHUB_WORKSPACE/build/INISOnline.dmg"
+          test -s build/INISOnline.dmg
+      - name: Deep-sign, notarize, staple
+        if: ${{ steps.sign.outputs.identity != '' }}
         env:
+          IDENTITY: ${{ steps.sign.outputs.identity }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          # Note: `notarytool submit --wait` exits 0 even if the notarization completes
-          # with status "Invalid" — we have to check the status explicitly, and ALWAYS
-          # pull the per-file log from Apple so we can see what was rejected and why.
-          set +e
-          SUBMIT_OUT=$(xcrun notarytool submit build/macos/INISOnline.dmg \
-            --apple-id "$APPLE_ID" \
-            --password "$APPLE_APP_PASSWORD" \
-            --team-id "$APPLE_TEAM_ID" \
-            --wait --output-format json 2>&1)
-          echo "$SUBMIT_OUT"
-          SUB_ID=$(echo "$SUBMIT_OUT" | python3 -c "
-          import sys, re
-          m = re.search(r'\"id\"\s*:\s*\"([0-9a-f-]+)\"', sys.stdin.read())
-          print(m.group(1) if m else '')
-          ")
-          STATUS=$(echo "$SUBMIT_OUT" | python3 -c "
-          import sys, re
-          m = re.search(r'\"status\"\s*:\s*\"([A-Za-z]+)\"', sys.stdin.read())
-          print(m.group(1) if m else '')
-          ")
-          echo "Notarization submission id: $SUB_ID"
-          echo "Notarization status: $STATUS"
-          if [ -n "$SUB_ID" ]; then
-            echo "::group::Apple notary log for $SUB_ID"
-            xcrun notarytool log "$SUB_ID" \
-              --apple-id "$APPLE_ID" \
-              --password "$APPLE_APP_PASSWORD" \
-              --team-id "$APPLE_TEAM_ID" || true
-            echo "::endgroup::"
-          fi
-          if [ "$STATUS" != "Accepted" ]; then
-            echo "::error::Notarization returned status '$STATUS' (need 'Accepted'). See the notary log above."
-            exit 1
-          fi
-          xcrun stapler staple build/macos/INISOnline.dmg
+          # Godot signs the outer .app but not the nested .NET dylibs; notarization rejects
+          # those. Unpack, sign every Mach-O deepest-first, re-sign the bundle, repack.
+          DMG=$GITHUB_WORKSPACE/build/INISOnline.dmg; W=$RUNNER_TEMP/rs; mkdir -p "$W/m"
+          hdiutil convert "$DMG" -format UDRW -o "$W/rw.dmg"
+          hdiutil attach "$W/rw.dmg" -mountpoint "$W/m" -nobrowse -noverify -noautoopen
+          APP=$(ls "$W/m" | grep '\.app$' | head -1); cp -a "$W/m/$APP" "$W/"; hdiutil detach "$W/m" -force
+          find "$W/$APP" -type f -print0 | while IFS= read -r -d '' f; do
+              file "$f" | grep -q Mach-O && printf '%s\t%s\n' "$(printf '%s' "$f" | tr -cd / | wc -c | tr -d ' ')" "$f"
+            done | sort -rn | awk '{ i=index($0, "\t"); print substr($0, i+1) }' | while IFS= read -r f; do
+              codesign --force --timestamp --options=runtime --sign "$IDENTITY" "$f"
+            done
+          codesign --force --deep --timestamp --options=runtime --sign "$IDENTITY" "$W/$APP"
+          codesign --verify --deep --strict "$W/$APP"
+          rm -f "$DMG"; hdiutil create -volname "INIS Online" -srcfolder "$W/$APP" -ov -format UDZO "$DMG"
+          codesign --force --timestamp --sign "$IDENTITY" "$DMG"
+          OUT=$(xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" \
+                 --team-id "$APPLE_TEAM_ID" --wait --output-format json) || true
+          echo "$OUT"
+          ID=$(echo "$OUT" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)
+          ST=$(echo "$OUT" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)
+          [ -n "$ID" ] && xcrun notarytool log "$ID" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" || true
+          [ "$ST" = Accepted ] || { echo "::error::notarization status '$ST'"; exit 1; }
+          xcrun stapler staple "$DMG"
+      - name: Collect
+        run: |
+          mkdir -p dist; cp build/INISOnline.dmg "dist/INISOnline-${TAG#v}-macos.dmg"
       - name: Clean up keychain
         if: ${{ always() }}
-        run: security delete-keychain $RUNNER_TEMP/app-signing.keychain-db || true
+        run: security delete-keychain "$RUNNER_TEMP/app-signing.keychain-db" 2>/dev/null || true
       - uses: actions/upload-artifact@v4
-        with:
-          name: inis-macos-dmg
-          path: build/macos/*.dmg
+        with: { name: macos, path: dist/* }
+
+  # ---------------------------------------------------------------- Android
+  android:
+    name: Android (APK + AAB)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: chickensoft-games/setup-godot@v2
+        with: { version: "${{ env.GODOT_VERSION }}", use-dotnet: true, include-templates: true }
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "platform-tools" >/dev/null
+      - name: Keystore
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No ANDROID_KEYSTORE_BASE64: debug-signed Android builds, no Play upload."
+          fi
+      - name: Export
+        env:
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_KEY_ALIAS }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          # Godot 4.4 templates live where setup-godot put them.
+          export GODOT_TEMPLATES_DIR=$(dirname "$(find / -name android_source.zip -path '*export_templates*' 2>/dev/null | head -1)" | xargs dirname)
+          tools/android-export.sh "${TAG#v}" dist
+          if [ -n "${GODOT_ANDROID_KEYSTORE_RELEASE_PATH:-}" ]; then
+            BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
+            "$ANDROID_HOME/build-tools/$BT/apksigner" verify --print-certs dist/*.apk | head -3
+            jarsigner -verify dist/*.aab >/dev/null && echo "AAB signature OK"
+          fi
+      - name: Remove keystore
+        if: ${{ always() }}
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: dist/* }
+
+  # ---------------------------------------------------------------- iOS
+  ios:
+    name: iOS (Xcode build → TestFlight)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
+      - uses: chickensoft-games/setup-godot@v2
+        with: { version: "${{ env.GODOT_VERSION }}", use-dotnet: true, include-templates: true }
+      - name: Export Xcode project
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          V=${TAG#v}; python3 tools/set-version.py "$V"
+          P=game/export_presets.cfg
+          python3 - "$P" "$APPLE_TEAM_ID" <<'PY'
+          import re, sys
+          path, team = sys.argv[1:]
+          s = open(path).read()
+          i = s.index('name="iOS"'); j = s.index('.options]', i) + len('.options]\n')
+          extra = f'application/export_project_only=true\napplication/app_store_team_id="{team}"\napplication/export_method_release=0\n'
+          s = s[:j] + extra + s[j:]
+          open(path, 'w').write(s)
+          PY
+          dotnet build game/INISOnline.sln -c ExportRelease
+          mkdir -p build/ios
+          godot --headless --path game --export-release "iOS" "$GITHUB_WORKSPACE/build/ios/INISOnline.xcodeproj" || true
+          ls -la build/ios
+          test -d build/ios/INISOnline.xcodeproj
+      - name: Archive, sign, upload
+        env:
+          IOS_DIST_P12: ${{ secrets.IOS_DIST_P12 }}
+          IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
+          IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+          ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
+          ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
+          ASC_API_KEY_ISSUER_ID: ${{ secrets.ASC_API_KEY_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          cd build/ios
+          if [ -z "$IOS_DIST_P12" ] || [ -z "$IOS_PROVISIONING_PROFILE" ]; then
+            echo "::warning::No iOS distribution signing secrets: compile check only (no .ipa, no TestFlight)."
+            xcodebuild -project INISOnline.xcodeproj -scheme INISOnline -configuration Release \
+              -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build | tail -20
+            exit 0
+          fi
+          KC=$RUNNER_TEMP/ios.keychain-db; KP=$(openssl rand -hex 16)
+          echo "$IOS_DIST_P12" | base64 -d > "$RUNNER_TEMP/dist.p12"
+          security create-keychain -p "$KP" "$KC"; security unlock-keychain -p "$KP" "$KC"
+          security import "$RUNNER_TEMP/dist.p12" -P "$IOS_DIST_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KP" "$KC"
+          security list-keychains -d user -s "$KC" login.keychain
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          echo "$IOS_PROVISIONING_PROFILE" | base64 -d > "$RUNNER_TEMP/app.mobileprovision"
+          UUID=$(security cms -D -i "$RUNNER_TEMP/app.mobileprovision" | plutil -extract UUID raw -)
+          cp "$RUNNER_TEMP/app.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          xcodebuild -project INISOnline.xcodeproj -scheme INISOnline -configuration Release \
+            -archivePath "$RUNNER_TEMP/INIS.xcarchive" -destination 'generic/platform=iOS' archive \
+            CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$APPLE_TEAM_ID" PROVISIONING_PROFILE_SPECIFIER="$UUID" \
+            CODE_SIGN_IDENTITY="Apple Distribution" | tail -20
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key><dict><key>com.aricummings.inisonline</key><string>$UUID</string></dict>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/INIS.xcarchive" -exportPath "$RUNNER_TEMP/ipa" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist"
+          mkdir -p "$GITHUB_WORKSPACE/dist-ios"
+          cp "$RUNNER_TEMP"/ipa/*.ipa "$GITHUB_WORKSPACE/dist-ios/INISOnline-${TAG#v}-ios.ipa"
+          if [ -n "$ASC_API_KEY_P8" ] && [ "${{ github.event_name }}" = push ]; then
+            mkdir -p ~/.appstoreconnect/private_keys
+            echo "$ASC_API_KEY_P8" | base64 -d > ~/.appstoreconnect/private_keys/AuthKey_$ASC_API_KEY_ID.p8
+            xcrun altool --upload-app -f "$GITHUB_WORKSPACE/dist-ios/"*.ipa -t ios \
+              --apiKey "$ASC_API_KEY_ID" --apiIssuer "$ASC_API_KEY_ISSUER_ID" || echo "::warning::TestFlight upload failed"
+          fi
+      - name: Clean up
+        if: ${{ always() }}
+        run: security delete-keychain "$RUNNER_TEMP/ios.keychain-db" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with: { name: ios, path: dist-ios/*, if-no-files-found: ignore }
 
   # ---------------------------------------------------------------- GitHub Release
   release:
     name: Publish GitHub Release
-    needs: [server-image, linux-flatpak, windows-msi, macos-dmg]
+    needs: [server-image, linux, windows, macos, android, ios]
+    if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
-    if: ${{ always() }}
     steps:
       - uses: actions/download-artifact@v4
+        with: { path: art }
+      - name: Assemble + checksums
+        run: |
+          mkdir dist; find art -type f -exec mv {} dist/ \;
+          V=${TAG#v}
+          for f in "INISOnline-$V-linux-x86_64.tar.gz" "INISOnline-$V-linux.flatpak" "INISOnline-$V-windows-x64.msi" \
+                   "INISOnline-$V-windows-x64.zip" "INISOnline-$V-macos.dmg" "INISOnline-$V-android.apk" "INISOnline-$V-android.aab"; do
+            [ -s "dist/$f" ] || { echo "::error::missing $f"; exit 1; }
+          done
+          (cd dist && sha256sum * > SHA256SUMS)
+          cat dist/SHA256SUMS
+      - uses: softprops/action-gh-release@v2
         with:
-          path: dist
-      - name: Create release
-        uses: softprops/action-gh-release@v2
-        with:
+          tag_name: ${{ env.TAG }}
+          name: INIS Online ${{ env.TAG }}
+          prerelease: ${{ contains(env.TAG, '-') }}
           generate_release_notes: true
-          files: dist/**/*
-          # On manual dispatch: use the input version as the tag/name and (by default)
-          # publish as a draft so we don't create a real release for a pipeline test.
-          tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
-          name: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
-          draft: ${{ github.event_name == 'workflow_dispatch' && inputs.draft_release || false }}
+          files: dist/*
+
+  # ---------------------------------------------------------------- Google Play
+  play:
+    name: Google Play upload
+    needs: [android, release]
+    if: ${{ github.event_name == 'push' && !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gate
+        id: gate
+        env:
+          SA: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$SA" ]; then echo "::notice::Google Play upload skipped (no PLAY_SERVICE_ACCOUNT_JSON)"; echo "go=0" >> "$GITHUB_OUTPUT"; else echo "go=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/download-artifact@v4
+        if: ${{ steps.gate.outputs.go == '1' }}
+        with: { name: android, path: dist }
+      - uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        if: ${{ steps.gate.outputs.go == '1' }}
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.aricummings.inisonline
+          releaseFiles: dist/*.aab
+          releaseName: ${{ github.ref_name }}
+          track: ${{ vars.PLAY_TRACK || 'internal' }}
+          status: ${{ vars.PLAY_STATUS || 'completed' }}
