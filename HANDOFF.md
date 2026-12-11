@@ -3,6 +3,16 @@
 Newest entry first. `transfer.md` is the older, deeper design handoff (phases, engine
 contract, conventions); this file tracks the publishing work and what is really done.
 
+## 2026-12-10 23:30 (Claude Code): Play closed test approved
+
+- Google **approved** the closed track "alpha": 1.2.0 is available to the "INIS testers" list.
+- 1.2.3 (code 1020399), uploaded by CI as a draft, was rolled out on alpha via the API (edit committed).
+- `PLAY_STATUS=completed`: every `vX.Y.Z` tag now publishes straight to alpha.
+- Next for production: 12+ opted-in testers for 14 days (opt-in link
+  `https://play.google.com/apps/testing/com.aricummings.inisonline`), then "Apply for production".
+- Brave (Ari's profile) has the Play developer account as Google account **u/1**
+  (`play.google.com/console/u/1/...`); u/0 is andrew@artistechendeavors.com (no Play account).
+
 ## 2026-12-10 23:00 (Claude Code): TestFlight live, App Store review submitted
 
 - **v1.2.3** (iOS 15 min, encryption exempt) uploaded by CI, processed VALID. v1.2.2 was cancelled and
@@ -59,7 +69,7 @@ contract, conventions); this file tracks the publishing work and what is really 
     `inis-online-play`), invited with release/testing permissions for INIS Online only; key in secret
     `PLAY_SERVICE_ACCOUNT_JSON` and Pass Personal "INIS Online Play service account (JSON key)".
     API access verified. Repo vars: `PLAY_TRACK=alpha`, `PLAY_STATUS=draft`.
-  - **TODO after Google approves the review**: `gh variable set PLAY_STATUS --body completed` (a draft
+  - (done 23:30) after approval: `gh variable set PLAY_STATUS --body completed` (a draft
     app only accepts draft releases through the API; until then each tag leaves a draft on alpha to roll
     out by hand). Production needs 12+ testers opted in for 14 days, then "Apply for production".
 - Screenshots in `packaging/play/` are 1920x1080 with the violet UI.
