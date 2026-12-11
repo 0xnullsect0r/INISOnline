@@ -18,7 +18,9 @@ contract, conventions); this file tracks the publishing work and what is really 
   `IOS_DIST_P12_PASSWORD`, `IOS_PROVISIONING_PROFILE`. Local `~/.appstoreconnect/ios-dist/`; backup
   in Pass Personal "INIS Online iOS Apple Distribution cert (p12)". The Enclave cert (3R9NT5HHXT)
   and the unused PN74WRKHA9 were left alone.
-- Dry run v1.2.1-rc.1: iOS **ARCHIVE + EXPORT SUCCEEDED**. A non-prerelease tag uploads to TestFlight.
+- Dry run v1.2.1-rc.1: iOS **ARCHIVE + EXPORT SUCCEEDED**. v1.2.1 upload was refused (deployment target
+  iOS 12; Apple wants 13+), so `min_ios_version` is now 15.0 and v1.2.2 carries the first TestFlight build.
+  A TestFlight failure only warns (the job stays green): check the iOS log for `UPLOAD SUCCEEDED`.
 
 ## 2026-12-10 late (Claude Code): brand, v1.2.0, Google Play
 
