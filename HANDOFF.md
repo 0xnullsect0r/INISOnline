@@ -3,6 +3,24 @@
 Newest entry first. `transfer.md` is the older, deeper design handoff (phases, engine
 contract, conventions); this file tracks the publishing work and what is really done.
 
+## 2026-12-10 23:00 (Claude Code): TestFlight live, App Store review submitted
+
+- **v1.2.3** (iOS 15 min, encryption exempt) uploaded by CI, processed VALID. v1.2.2 was cancelled and
+  its tag deleted (built before the iOS 15 fix).
+- **TestFlight**: internal group "INIS internal" (all builds): andrew@artistechendeavors.com, ari@aricummings.com.
+- **App Store** (app id 6783459844, version 1.2.3, release after approval): **WAITING_FOR_REVIEW**
+  since ~23:00 2026-12-10. Done via the ASC API (`tools/asc_api.py`, key R9477ZYG6X): category
+  Games > Board + Strategy, subtitle, privacy URL, age rating (all none), description/keywords/promo from
+  `packaging/play/README.md`, support/marketing URL, copyright, review contact + demo account
+  `storereview`, screenshots `packaging/appstore/` (iPhone 6.9" 2868x1320, iPad 13" 2752x2064, landscape),
+  free, 173 territories (**China mainland and Vietnam removed**: they need a game license and blocked
+  submission via China-only compliance forms), Game Center disabled on the version (the build has none),
+  content rights "no third-party content" (original art; the INIS name is the known review risk, guideline 5.2).
+- **App Privacy** published in the web UI (Ari's Brave, live desktop): User ID + Gameplay Content,
+  app functionality, linked to identity, no tracking.
+- Browser rule (Ari): Apple/Google sign-ins only in his Brave profile; the Firefox/Selenium profiles are
+  retired. The screen gets unlocked with `loginctl unlock-session 2` for web steps and locked again after.
+
 ## 2026-12-10 night (Claude Code): App Store Connect API key, iOS signing
 
 - Signed in to App Store Connect in Ari's Brave (SMS code; the browser is now **trusted**, so no
@@ -30,8 +48,7 @@ contract, conventions); this file tracks the publishing work and what is really 
   `#A77BF3/#C4A8F8`; torc gold/bronze stay as in-game secondary (labels, panel borders, pieces).
 - **v1.2.0 released** (CI green). Android code 1020099.
 - **Google Play** (developer account ari@arigreenecummings.com, "nullsector", id 6644393870181468111;
-  app id 4976170474653825073). Console automation: headless Firefox + Selenium in
-  `~/inis-play-tools` (ffserve.py on :8799, profile `~/.local/share/inis-play-ff`, signed in).
+  app id 4976170474653825073). Console automation was headless Firefox + Selenium (`~/inis-play-tools`); retired, use Ari's Brave.
   - Internal testing: 1.2.0 rolled out, tester list "List 1" (Ari).
   - Store listing, category Board, contact ari@aricummings.com, and every App content form are done
     (privacy, sign-in details, ads, content rating, target 13+, data safety, gov/financial/health, ad ID).
