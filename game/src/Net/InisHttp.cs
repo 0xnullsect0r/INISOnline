@@ -38,6 +38,14 @@ public sealed class InisHttp
         return result;
     }
 
+    /// <summary>Permanently deletes the signed-in account (password re-confirmed server-side).</summary>
+    public async Task<Result> DeleteAccountAsync(string password)
+    {
+        var result = await PostAsync("/auth/account/delete", new { password });
+        if (result.Ok) Session.Clear();
+        return result;
+    }
+
     // ---- lobbies ----
 
     public Task<Result> CreateLobbyAsync(int capacity) => PostAsync("/lobbies", new { capacity });

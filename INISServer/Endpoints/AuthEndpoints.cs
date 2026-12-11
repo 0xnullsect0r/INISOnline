@@ -9,6 +9,7 @@ namespace InisServer.Endpoints;
 public sealed record RegisterRequest(string Username, string Password);
 public sealed record LoginRequest(string Username, string Password);
 public sealed record RefreshRequest(string RefreshToken);
+public sealed record DeleteAccountRequest(string Password);
 public sealed record AuthResponse(string AccessToken, string RefreshToken, string Username);
 
 public static class AuthEndpoints
@@ -64,6 +65,33 @@ public static class AuthEndpoints
         g.MapGet("/me", (ClaimsPrincipal user) =>
             Results.Ok(new { id = user.FindFirstValue("sub"), username = user.Identity?.Name }))
             .RequireAuthorization();
+
+        // Account deletion (Google Play requires an in-app route). Confirms the password, then
+        // removes the user, their refresh tokens and friendships, and anonymises their seats in
+        // stored games (an unfinished game continues with an AI in that seat).
+        g.MapPost("/account/delete", async (DeleteAccountRequest req, ClaimsPrincipal principal, AppDbContext db) =>
+        {
+            if (!Guid.TryParse(principal.FindFirstValue("sub"), out var id)) return Results.Unauthorized();
+            var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id);
+            if (user is null) return Results.NotFound();
+            if (Hasher.VerifyHashedPassword(user, user.PasswordHash, req.Password) == PasswordVerificationResult.Failed)
+                return Results.Unauthorized();
+
+            var idText = id.ToString();
+            var games = await db.Games.Where(g => g.SeatsJson.Contains(idText)).ToListAsync();
+            foreach (var game in games)
+            {
+                var seats = Inis.Core.Net.InisJson.Deserialize<List<InisServer.Game.SeatInfo>>(game.SeatsJson);
+                game.SeatsJson = Inis.Core.Net.InisJson.Serialize(seats.Select(s => s.UserId == id
+                    ? s with { UserId = null, DisplayName = "Deleted player", IsAi = true }
+                    : s).ToList());
+            }
+            db.RefreshTokens.RemoveRange(db.RefreshTokens.Where(t => t.UserId == id));
+            db.Friendships.RemoveRange(db.Friendships.Where(f => f.RequesterId == id || f.AddresseeId == id));
+            db.Users.Remove(user);
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        }).RequireAuthorization();
     }
 
     private static async Task<AuthResponse> IssueTokens(AppDbContext db, JwtTokenService jwt, User user)

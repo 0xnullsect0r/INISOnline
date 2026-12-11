@@ -79,4 +79,21 @@ public sealed class AuthAndFriendsTests : IClassFixture<InisAppFactory>
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         return client;
     }
+
+    [Fact]
+    public async Task Delete_Account_Requires_Password_And_Removes_User()
+    {
+        var client = _factory.CreateClient();
+        var (username, access, _) = await ApiHelpers.RegisterAsync(client);
+        client.WithBearer(access);
+
+        var wrong = await client.PostAsJsonAsync("/auth/account/delete", new { password = "not-it-at-all" });
+        Assert.Equal(HttpStatusCode.Unauthorized, wrong.StatusCode);
+
+        var ok = await client.PostAsJsonAsync("/auth/account/delete", new { password = "password123" });
+        Assert.Equal(HttpStatusCode.NoContent, ok.StatusCode);
+
+        var login = await _factory.CreateClient().PostAsJsonAsync("/auth/login", new { username, password = "password123" });
+        Assert.Equal(HttpStatusCode.Unauthorized, login.StatusCode);
+    }
 }
