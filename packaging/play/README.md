@@ -7,7 +7,7 @@ Package `com.aricummings.inisonline`. The icon and feature graphic are copied fr
 | --- | --- |
 | `icon-512.png` | App icon (512 × 512, full-bleed; Play applies the mask) |
 | `feature-graphic.png` | Feature graphic (1024 × 500) |
-| `phone-*.png` | Phone screenshots (landscape, from the emulator) |
+| `phone-*.png` | Phone screenshots (1920 × 1080, 16:9, violet UI; taken on desktop at 1080p) |
 
 ## Store listing
 

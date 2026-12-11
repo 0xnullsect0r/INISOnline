@@ -3,6 +3,33 @@
 Newest entry first. `transfer.md` is the older, deeper design handoff (phases, engine
 contract, conventions); this file tracks the publishing work and what is really done.
 
+## 2026-12-10 late (Claude Code): brand, v1.2.0, Google Play
+
+- **Brand**: violet cairn icons from nullsector-brand f778adb on every platform (`game/icon.svg`,
+  `game/art/icons/`: Windows .ico, macOS 1024, iOS full-bleed 1024, Android main + adaptive
+  fg/bg/monochrome, wired in `export_presets.cfg`). UI chrome (buttons, focus, title) is violet
+  `#A77BF3/#C4A8F8`; torc gold/bronze stay as in-game secondary (labels, panel borders, pieces).
+- **v1.2.0 released** (CI green). Android code 1020099.
+- **Google Play** (developer account ari@arigreenecummings.com, "nullsector", id 6644393870181468111;
+  app id 4976170474653825073). Console automation: headless Firefox + Selenium in
+  `~/inis-play-tools` (ffserve.py on :8799, profile `~/.local/share/inis-play-ff`, signed in).
+  - Internal testing: 1.2.0 rolled out, tester list "List 1" (Ari).
+  - Store listing, category Board, contact ari@aricummings.com, and every App content form are done
+    (privacy, sign-in details, ads, content rating, target 13+, data safety, gov/financial/health, ad ID).
+  - Closed testing "alpha": 178 countries, email list "INIS testers" (Ari; paste approved testers
+    there), feedback ari@aricummings.com, release 1.2.0. **Submitted for review 2026-12-10 ~22:00.**
+  - Store-review login: INIS account `storereview` (Pass Personal "INIS Online store review account").
+  - CI: service account `inis-play-release@inis-online-play.iam.gserviceaccount.com` (GCP project
+    `inis-online-play`), invited with release/testing permissions for INIS Online only; key in secret
+    `PLAY_SERVICE_ACCOUNT_JSON` and Pass Personal "INIS Online Play service account (JSON key)".
+    API access verified. Repo vars: `PLAY_TRACK=alpha`, `PLAY_STATUS=draft`.
+  - **TODO after Google approves the review**: `gh variable set PLAY_STATUS --body completed` (a draft
+    app only accepts draft releases through the API; until then each tag leaves a draft on alpha to roll
+    out by hand). Production needs 12+ testers opted in for 14 days, then "Apply for production".
+- Screenshots in `packaging/play/` are 1920x1080 with the violet UI.
+- Local AriPC note: the .NET 8 and ASP.NET runtimes are missing after the system update, so server tests
+  don't run locally (CI runs them).
+
 ## 2026-12-10 (Claude Code, publishing pass)
 
 ### Assessment: done vs claimed (before this pass)
