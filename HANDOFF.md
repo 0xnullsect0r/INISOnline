@@ -23,6 +23,8 @@ contract, conventions); this file tracks the publishing work and what is really 
   `HEALTHCHECK` is the binary itself (`dotnet INISServer.dll --healthcheck`). Account
   deletion `POST /auth/account/delete` (password-confirmed; removes user, tokens,
   friendships; anonymises their seats, unfinished games continue with an AI). Tests: 8 green.
+- **Lobby push**: `/ws/lobby/{id}` sends the lobby view on connect and on every change (until the
+  game starts); the client listens and only polls REST while the socket is down.
 - **Client**: default server `https://inis.aricummings.com/api`; layout fixes; mobile renderer
   GL Compatibility (+ GL fallback); Settings → Account → Delete my account.
 - **Android**: `tools/android-export.sh <version> <outdir>` → signed APK + AAB. versionCode =

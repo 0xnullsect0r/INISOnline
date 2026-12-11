@@ -92,13 +92,42 @@ public sealed class GameWebSocketTests : IClassFixture<InisAppFactory>
         return first!;
     }
 
-    private async Task<WebSocket> ConnectAsync(string gameId, string token, CancellationToken ct)
+    [Fact]
+    public async Task Lobby_Socket_Pushes_Changes_And_The_Started_Game()
+    {
+        var client = _factory.CreateClient();
+        var (_, token, _) = await ApiHelpers.RegisterAsync(client, "lob");
+        var lobby = await ApiHelpers.PostJsonAsync(client, token, "/lobbies", new { capacity = 2 });
+        var lobbyId = lobby.GetProperty("id").GetString()!;
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var ws = await ConnectAsync(lobbyId, token, cts.Token, "lobby");
+        using (var first = JsonDocument.Parse((await ReceiveTextAsync(ws, cts.Token))!))
+            Assert.True(first.RootElement.GetProperty("seats")[1].GetProperty("open").GetBoolean());
+
+        await ApiHelpers.PostJsonAsync(client, token, $"/lobbies/{lobbyId}/seats/1/ai", new { ai = true });
+        using (var second = JsonDocument.Parse((await ReceiveTextAsync(ws, cts.Token))!))
+            Assert.True(second.RootElement.GetProperty("seats")[1].GetProperty("isAi").GetBoolean());
+
+        await ApiHelpers.PostJsonAsync(client, token, $"/lobbies/{lobbyId}/ready", new { ready = true });
+        var started = await ApiHelpers.PostJsonAsync(client, token, $"/lobbies/{lobbyId}/start", new { });
+        string? gameId = null;
+        while (gameId is null && await ReceiveTextAsync(ws, cts.Token) is { } msg)
+        {
+            using var doc = JsonDocument.Parse(msg);
+            if (doc.RootElement.GetProperty("gameId").ValueKind == JsonValueKind.String)
+                gameId = doc.RootElement.GetProperty("gameId").GetString();
+        }
+        Assert.Equal(started.GetProperty("gameId").GetString(), gameId);
+    }
+
+    private async Task<WebSocket> ConnectAsync(string id, string token, CancellationToken ct, string kind = "game")
     {
         var wsClient = _factory.Server.CreateWebSocketClient();
         var uri = new UriBuilder(_factory.Server.BaseAddress)
         {
             Scheme = "ws",
-            Path = $"/ws/game/{gameId}",
+            Path = $"/ws/{kind}/{id}",
             Query = $"access_token={token}",
         }.Uri;
         return await wsClient.ConnectAsync(uri, ct);

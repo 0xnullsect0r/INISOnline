@@ -146,7 +146,7 @@ public static class LobbyEndpoints
         filled = l.FilledSeats,
     };
 
-    private static object View(Lobby l, Guid me) => new
+    internal static object View(Lobby l, Guid me) => new
     {
         id = l.Id,
         inviteCode = l.InviteCode,

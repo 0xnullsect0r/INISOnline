@@ -61,10 +61,53 @@ public partial class OnlineLobby : Screen
         leave.Pressed += () => _ = LeaveAsync();
         column.AddChild(leave);
 
+        // Changes are pushed over /ws/lobby/{id}; REST polling is only the fallback while the
+        // socket is down (older servers, flaky networks).
         _poll = new Timer { WaitTime = 1.5, Autostart = true };
         _poll.Timeout += () => _ = RefreshAsync();
         AddChild(_poll);
         _ = RefreshAsync();
+        _ = ListenAsync();
+    }
+
+    private readonly System.Threading.CancellationTokenSource _wsCts = new();
+
+    public override void _ExitTree() => _wsCts.Cancel();
+
+    private async Task ListenAsync()
+    {
+        var ct = _wsCts.Token;
+        while (!ct.IsCancellationRequested && !_connecting)
+        {
+            try
+            {
+                using var ws = new System.Net.WebSockets.ClientWebSocket();
+                var uri = new Uri($"{Session.WebSocketBase.TrimEnd('/')}/ws/lobby/{_lobbyId}?access_token={Uri.EscapeDataString(Session.AccessToken ?? "")}");
+                await ws.ConnectAsync(uri, ct);
+                Callable.From(() => _poll.Stop()).CallDeferred();
+                var buffer = new byte[16 * 1024];
+                while (ws.State == System.Net.WebSockets.WebSocketState.Open && !ct.IsCancellationRequested)
+                {
+                    using var ms = new System.IO.MemoryStream();
+                    System.Net.WebSockets.WebSocketReceiveResult r;
+                    do
+                    {
+                        r = await ws.ReceiveAsync(buffer, ct);
+                        if (r.MessageType == System.Net.WebSockets.WebSocketMessageType.Close) break;
+                        ms.Write(buffer, 0, r.Count);
+                    } while (!r.EndOfMessage);
+                    if (r.MessageType == System.Net.WebSockets.WebSocketMessageType.Close) break;
+                    var body = JsonDocument.Parse(ms.ToArray()).RootElement.Clone();
+                    var result = new InisHttp.Result(true, System.Net.HttpStatusCode.OK, body, null);
+                    Callable.From(() => OnLobby(result)).CallDeferred();
+                }
+            }
+            catch (OperationCanceledException) { return; }
+            catch (Exception) { /* fall through to polling + retry */ }
+            if (ct.IsCancellationRequested || _connecting) return;
+            Callable.From(() => { if (!_connecting) _poll.Start(); }).CallDeferred();
+            try { await Task.Delay(5000, ct); } catch (OperationCanceledException) { return; }
+        }
     }
 
     private async Task RefreshAsync()
