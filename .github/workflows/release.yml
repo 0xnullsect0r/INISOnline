@@ -382,7 +382,11 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: [server-image, linux, windows, macos, android, ios]
-    if: ${{ github.event_name == 'push' }}
+    # iOS is optional (it only adds an .ipa when distribution signing exists); the rest must pass.
+    if: >-
+      ${{ !cancelled() && github.event_name == 'push' && needs.server-image.result == 'success' &&
+      needs.linux.result == 'success' && needs.windows.result == 'success' &&
+      needs.macos.result == 'success' && needs.android.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -409,7 +413,7 @@ jobs:
   play:
     name: Google Play upload
     needs: [android, release]
-    if: ${{ github.event_name == 'push' && !contains(github.ref_name, '-') }}
+    if: ${{ !cancelled() && needs.release.result == 'success' && github.event_name == 'push' && !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
     steps:
       - name: Gate
