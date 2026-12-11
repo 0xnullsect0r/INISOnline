@@ -6,7 +6,9 @@ host in the client). Transport: **WebSocket**, **JSON** messages. The host is al
 broadcasts *state*.
 
 ## Connection
-- Online: `wss://inis.nullsect0r.dev/ws/game/{gameId}?access_token=<JWT>`.
+- Online: `wss://inis.aricummings.com/api/ws/game/{gameId}?access_token=<JWT>`.
+- Lobby push: `wss://inis.aricummings.com/api/ws/lobby/{lobbyId}?access_token=<JWT>` — the lobby
+  view (same JSON as `GET /lobbies/{id}`) on connect and on every change, until `gameId` is set.
 - LAN: `ws://<host-ip>:<port>/ws/game/{gameId>` (discovery via UDP broadcast).
 - On connect the host sends `StateSync` (the player's redacted view) + a `TurnPrompt`.
 

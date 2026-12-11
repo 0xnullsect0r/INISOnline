@@ -10,14 +10,18 @@ A cross-platform digital adaptation of **INIS** (Christian Martinez, Matagot, 20
 
 ## Status
 
-Early development. See the implementation plan and per-area docs in [`docs/`](docs/).
+Playable and released: **[inis.aricummings.com](https://inis.aricummings.com)** (downloads,
+closed-test sign-up). Installers for Windows, macOS, Linux and Android are on every
+[GitHub release](https://github.com/0xnullsect0r/INISOnline/releases); the online server runs at
+`https://inis.aricummings.com/api`. Google Play (closed test) and iOS are in progress — see
+[`HANDOFF.md`](HANDOFF.md) for the honest state. Per-area docs are in [`docs/`](docs/).
 
 | Area | Phase | State |
 |------|-------|-------|
 | Repo scaffolding | 0 | **done** (CI green) |
 | Game assets (SVG) | 1 | **done** — verified data + art pipeline |
 | Rules engine (`Inis.Core`) | 2 | **done** (CI green) |
-| Godot client (offline/hotseat) | 3 | **done** — theme, menus, setup, engine-driven HUD + 2.5D board (validated in the Godot editor) |
+| Godot client (offline/hotseat) | 3 | **done** — theme, menus, setup, engine-driven HUD + 2.5D board; any resolution + phone safe areas (fixed 2026-12) |
 | AI opponents | 4 | **done** — heuristic AI + AI-vs-AI soak tests (CI green) |
 | `INISServer` (ASP.NET, .NET 10) | 5 | **done** — lobbies, authoritative WebSocket sessions, AI seats, redacted sync, EF migrations + persistence (CI green) |
 | Online multiplayer (client) | 6 | **done** — auth/lobby UI + WebSocket game sync (validated E2E against a live server) |
@@ -26,7 +30,7 @@ Early development. See the implementation plan and per-area docs in [`docs/`](do
 | Cross-platform export | 9 | **done** — export presets for 5 targets; Linux export boots (validated) |
 | *Seasons of Inis* expansion | 10 | **done** (toggle) — expansion cards + 5th clan/seat; season board/harbours/sea-travel later |
 | 6–8 player extended mode | 11 | **done** — house-ruled scaling (8 clans, doubled deck) |
-| Release CI/CD (installers) | 12 | **done** — tag-driven `release.yml` (exports + server image → GHCR + GitHub Release) |
+| Release CI/CD (installers) | 12 | **done** (rebuilt 2026-12) — one tag → Linux tar.gz + Flatpak, Windows MSI + zip, signed/notarized macOS DMG, signed Android APK + AAB, iOS Xcode build, server image, SHA256SUMS, Play upload |
 
 ## Repository layout
 

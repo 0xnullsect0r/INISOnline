@@ -60,8 +60,33 @@ contract, conventions); this file tracks the publishing work and what is really 
   deletion (204, then login 401).
 - The site itself (`https://inis.aricummings.com/`) 404s until that aricummings.com release.
 
+### Releases
+
+- **v1.1.0, v1.1.1 published** (v1.1.1 = Latest): Linux tar.gz + Flatpak, Windows MSI (57 MB) +
+  zip, macOS DMG (Developer ID signed + notarized), Android APK + AAB (release-signed), SHA256SUMS.
+  The empty 36 KB MSIs were removed from v1.0.0–v1.0.10.
+- Website **https://inis.aricummings.com** live (aricummings.com v0.2.1/v0.2.2, built by this pass,
+  released by the site worker; accent later changed to violet #A77BF3 there). Download page reads
+  GitHub releases every 30 min.
+
+### iOS / App Store — evaluated
+
+- Feasible: the Godot iOS export + `xcodebuild` of the game **builds** on CI (unsigned).
+- Already in secrets: `APPLE_PROVISIONING_PROFILE` = App Store profile "INIS Online" for
+  `com.aricummings.inisonline` (expires 2027-06-23), `APPLE_ID` + `APPLE_APP_PASSWORD` (used for
+  the TestFlight upload too), `APPLE_TEAM_ID`. `APPLE_CERT_P12` is **Developer ID** (macOS only).
+- **Missing: an Apple Distribution certificate** → `IOS_DIST_P12` (base64 .p12) +
+  `IOS_DIST_P12_PASSWORD`. It must be the cert the profile was made with (or regenerate the
+  profile with a new cert). With it, the next tag archives, signs, attaches the .ipa and uploads to
+  TestFlight. Also needed in App Store Connect: the app record (bundle id above), age rating,
+  privacy labels (same facts as Play's data safety), screenshots, review notes.
+
 ### Blocked / for Ari
 
+- **Play Console (needs Ari or a working browser)**: create the app, grant the existing Play
+  service account access, add its JSON key as `PLAY_SERVICE_ACCOUNT_JSON`, upload the first AAB
+  to Internal testing by hand, then create closed track `alpha` and `gh variable set PLAY_TRACK
+  --body alpha`. Listing kit: `packaging/play/`.
 - **Browser automation on AriPC is broken right now**: every Chromium-based browser (Brave,
   Chromium, fresh profiles, headless or not) hangs on any network request, even to localhost;
   curl works. Probably clears with the pending reboot. Play Console app creation needs it.
