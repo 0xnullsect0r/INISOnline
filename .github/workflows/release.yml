@@ -322,6 +322,13 @@ jobs:
           godot --headless --path game --export-release "iOS" "$GITHUB_WORKSPACE/build/ios/INISOnline.xcodeproj" || true
           ls -la build/ios
           test -d build/ios/INISOnline.xcodeproj
+          # Godot 4.4 hardcodes iOS 12.0 in its Xcode template; App Store Connect needs >= 15.
+          sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' build/ios/INISOnline.xcodeproj/project.pbxproj
+          PLIST=$(ls build/ios/INISOnline/INISOnline-Info.plist 2>/dev/null || find build/ios -maxdepth 2 -name '*-Info.plist' | head -1)
+          echo "Info.plist: $PLIST"
+          /usr/libexec/PlistBuddy -c "Set :MinimumOSVersion 15.0" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :MinimumOSVersion string 15.0" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST"
+          grep -c "IPHONEOS_DEPLOYMENT_TARGET = 15.0" build/ios/INISOnline.xcodeproj/project.pbxproj
       - name: Archive, sign, upload
         env:
           IOS_DIST_P12: ${{ secrets.IOS_DIST_P12 }}
@@ -354,7 +361,7 @@ jobs:
           xcodebuild -project INISOnline.xcodeproj -scheme INISOnline -configuration Release \
             -archivePath "$RUNNER_TEMP/INIS.xcarchive" -destination 'generic/platform=iOS' archive \
             CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$APPLE_TEAM_ID" PROVISIONING_PROFILE_SPECIFIER="$UUID" \
-            CODE_SIGN_IDENTITY="Apple Distribution" | tail -20
+            CODE_SIGN_IDENTITY="Apple Distribution" IPHONEOS_DEPLOYMENT_TARGET=15.0 | tail -20
           cat > "$RUNNER_TEMP/export.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
