@@ -40,14 +40,25 @@ contract, conventions); this file tracks the publishing work and what is really 
   skipped without `PLAY_SERVICE_ACCOUNT_JSON`). `workflow_dispatch` = dry run (no publish).
 - `tools/set-version.py` stamps the version into presets / WiX / metainfo.
 
-### Server move (in progress)
+### Server move — DONE 2026-12-10
 
-Target (Ari's instruction): INISServer runs inside the unified `deploy` compose on Web
-(10.83.6.10) as `inis-server` + `inis-db`, behind the INIS site:
-NPM `inis.aricummings.com/api/` (websockets on) → `INIS_BIND` (inis-server:8080);
-everything else → projects edge 8183; `inis.nullsect0r.dev` → `INIS_BIND` too (old clients).
-Backup of the current DB: traccar `/root/inis-backup/inis-2026-12-11-0204.dump`
-(1 user, 0 games). Keep the same `JWT_SIGNING_KEY` so existing sign-ins survive.
+- Web (10.83.6.10) `/opt/aricummings/deploy`: services `inis-server` (image pinned by
+  `INIS_SERVER_IMAGE` in `.env`, now `v1.1.1`) and `inis-db` (volume `deploy_inis_pgdata`),
+  healthy, read-only, non-root. `.env` has `INIS_POSTGRES_PASSWORD`, `INIS_JWT_SIGNING_KEY`
+  (new key: old sign-ins expired), `INIS_BIND=10.83.6.10:8188`.
+- The live `compose.yml` is an **interim** (the pre-INIS live file + only the two INIS
+  services; backup in `predeploy-inis-*`). The full one from the aricummings.com repo (api health
+  probe network `inis-api`, PROJECTS_SITES with inis, updater following INIS_SERVER_IMAGE) goes
+  in with the next aricummings.com `v*` tag — coordinated via Jarvis with the site worker.
+- NPM (proxy 10.83.6.250): host 67 `inis.aricummings.com` → 8183 (site), custom location
+  `/api/` → 10.83.6.10:8188 (websockets via host setting; location only adds timeouts — do NOT
+  add proxy_http_version there, it duplicates and breaks `nginx -t` for the whole proxy);
+  host 26 `inis.nullsect0r.dev` → 10.83.6.10:8188. LE cert npm-96.
+- Data: the one user (`nullsector`) copied over. Old stack on traccar is **stopped**
+  (restart=no), volume `inisserver_pgdata` + `/root/inis-backup/*.dump` kept for rollback.
+- Verified in prod: `/api/health`, register → lobby → `wss://…/api/ws/lobby/{id}`, account
+  deletion (204, then login 401).
+- The site itself (`https://inis.aricummings.com/`) 404s until that aricummings.com release.
 
 ### Blocked / for Ari
 
