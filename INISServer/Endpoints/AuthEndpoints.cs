@@ -78,7 +78,11 @@ public static class AuthEndpoints
                 return Results.Unauthorized();
 
             var idText = id.ToString();
-            var games = await db.Games.Where(g => g.SeatsJson.Contains(idText)).ToListAsync();
+            // SeatsJson is jsonb on Postgres (no LIKE on jsonb): match on its text form there.
+            var games = db.Database.ProviderName?.Contains("Npgsql") == true
+                ? await db.Games.FromSqlInterpolated(
+                    $"SELECT * FROM \"Games\" WHERE \"SeatsJson\"::text LIKE {"%" + idText + "%"}").ToListAsync()
+                : (await db.Games.ToListAsync()).Where(g => g.SeatsJson.Contains(idText)).ToList();
             foreach (var game in games)
             {
                 var seats = Inis.Core.Net.InisJson.Deserialize<List<InisServer.Game.SeatInfo>>(game.SeatsJson);
