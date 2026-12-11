@@ -57,7 +57,20 @@ public sealed class LocalGame : IGameSource
 
     public string Describe(Move move) => MoveText.Describe(move, SeatName, _data);
 
-    public void Submit(Move move) => Record(_engine.Apply(move));
+    public void Submit(Move move)
+    {
+        NoteDraft(move, reveal: true);
+        Record(_engine.Apply(move));
+    }
+
+    /// <summary>The draft emits no engine events (picks are hidden), so the log notes them here:
+    /// the human's own pick by name, an AI's pick only as "a card".</summary>
+    private void NoteDraft(Move move, bool reveal)
+    {
+        if (move.Type != MoveType.DraftPick || move.PlayerId is null) return;
+        var card = reveal && move.CardId is { } id && _data.TryGetCard(id, out var def) ? def.Name : "a card";
+        LogLines.Add($"{SeatName(move.PlayerId)} · drafted {card}");
+    }
 
     public void Debug(string command, string? cardId, int amount)
     {
@@ -74,7 +87,9 @@ public sealed class LocalGame : IGameSource
         _aiClock += delta;
         if (_aiClock < AiStepSeconds) return false;
         _aiClock = 0;
-        Record(_engine.Apply(HeuristicAi.ChooseMove(_engine)));
+        var aiMove = HeuristicAi.ChooseMove(_engine);
+        NoteDraft(aiMove, reveal: false);
+        Record(_engine.Apply(aiMove));
         return true;
     }
 

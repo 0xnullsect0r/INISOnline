@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Linq;
 using Godot;
 using INISOnline.App;
@@ -209,6 +211,21 @@ public partial class GameHud : Screen
     private void ScrollLogToEnd() =>
         _logScroll.ScrollVertical = (int)_logScroll.GetVScrollBar().MaxValue;
 
+    /// <summary>The acting player's own hand (outside the draft).
+    /// Only ever called for the seat that is acting locally, so nothing hidden is shown.</summary>
+    private string YourCards(string playerId)
+    {
+        var s = _source.State;
+        var seat = s.Players.FindIndex(pl => pl.PlayerId == playerId);
+        if (seat < 0) return "";
+        if (s.Draft is not null) return ""; // the draft buttons already show what can be taken
+        IEnumerable<string> ids = s.Players[seat].Hand;
+        var names = ids.Where(id => id != "?")
+            .Select(id => Inis.Core.Data.GameData.Default.TryGetCard(id, out var def) ? def.Name : id)
+            .ToList();
+        return string.Join(", ", names);
+    }
+
     private void RefreshActions()
     {
         foreach (var child in _actions.GetChildren()) child.QueueFree();
@@ -228,6 +245,8 @@ public partial class GameHud : Screen
         }
 
         var pendingName = _source.Pending is { } p ? _source.SeatName(p.PlayerId) : "";
+        if (_source.Pending is { } pend && YourCards(pend.PlayerId) is { Length: > 0 } cards)
+            _actions.AddChild(Ui.Body($"{pendingName}'s cards: {cards}", Palette.Cream));
         _actions.AddChild(Ui.Body($"{pendingName} — choose an action:", Palette.Gold));
 
         if (_selectedTerritory is not null)
