@@ -25,5 +25,30 @@ public partial class Main : Control
         var screens = new ScreenManager();
         AddChild(screens);
         screens.Show(new MainMenu());
+
+        // Phones draw edge to edge: keep the UI out of the status/navigation bars and cutouts.
+        if (OS.HasFeature("mobile"))
+        {
+            _screens = screens;
+            GetViewport().SizeChanged += ApplySafeArea;
+            CallDeferred(nameof(ApplySafeArea));
+        }
+    }
+
+    private ScreenManager? _screens;
+
+    private void ApplySafeArea()
+    {
+        if (_screens is null) return;
+        var window = DisplayServer.WindowGetSize();
+        var safe = DisplayServer.GetDisplaySafeArea();
+        if (window.X <= 0 || window.Y <= 0 || safe.Size.X <= 0 || safe.Size.Y <= 0) return;
+        var view = GetViewportRect().Size;
+        var sx = view.X / window.X;
+        var sy = view.Y / window.Y;
+        _screens.OffsetLeft = safe.Position.X * sx;
+        _screens.OffsetTop = safe.Position.Y * sy;
+        _screens.OffsetRight = -(window.X - safe.End.X) * sx;
+        _screens.OffsetBottom = -(window.Y - safe.End.Y) * sy;
     }
 }
