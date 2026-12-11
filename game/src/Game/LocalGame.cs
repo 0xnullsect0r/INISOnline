@@ -95,7 +95,7 @@ public sealed class LocalGame : IGameSource
 
     private void Record(IReadOnlyList<GameEvent> events)
     {
-        foreach (var e in events) LogLines.Add(MoveText.DescribeEvent(e, SeatName, _data));
+        foreach (var e in events) LogLines.Add(MoveText.DescribeEvent(e, SeatName, _data, TerritoryName));
         if (LogLines.Count > 200) LogLines.RemoveRange(0, LogLines.Count - 200);
     }
 }

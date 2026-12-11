@@ -34,7 +34,12 @@ public partial class OnlineLobby : Screen
     {
         AddChild(Ui.Background());
 
-        var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        // Wrapping labels have no minimum width, so the column needs one of its own.
+        var column = new VBoxContainer
+        {
+            Alignment = BoxContainer.AlignmentMode.Center,
+            CustomMinimumSize = new Vector2(640, 0),
+        };
         Ui.Center(column);
         column.AddThemeConstantOverride("separation", 12);
         AddChild(column);
@@ -158,7 +163,10 @@ public partial class OnlineLobby : Screen
             var tag = (you ? " (you)" : "") + (!open && !isAi && ready ? "  ✓ ready" : "");
             var row = new HBoxContainer();
             row.AddThemeConstantOverride("separation", 10);
-            row.AddChild(Ui.Body($"Seat {index + 1}:  {label}{tag}", you ? Palette.GoldBright : Palette.Cream));
+            var seatLabel = Ui.Body($"Seat {index + 1}:  {label}{tag}", you ? Palette.GoldBright : Palette.Cream);
+            // In an HBox a wrapping label collapses to one glyph per line unless it expands.
+            seatLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(seatLabel);
 
             if (isHost && open)
             {

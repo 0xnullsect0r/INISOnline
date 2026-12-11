@@ -1,3 +1,4 @@
+using Inis.Core.Moves;
 using Inis.Core.Model;
 
 namespace Inis.Core.Net;
@@ -53,6 +54,13 @@ public static class PlayerView
 
         return view;
     }
+
+    /// <summary>
+    /// The version of an engine event a recipient may see: which Epic Tale was drawn is known
+    /// only to the drawer (everyone else learns that a tale was drawn).
+    /// </summary>
+    public static GameEvent RedactEvent(GameEvent e, string? recipientId) =>
+        e.Kind == "DrewEpic" && e.PlayerId != recipientId ? e with { CardId = null } : e;
 
     private static void Mask(List<string> cards)
     {

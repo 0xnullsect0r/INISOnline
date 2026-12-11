@@ -201,7 +201,7 @@ public sealed class GameSession
         {
             var recipient = conn.IsSpectator ? null : conn.PlayerId;
             outbound.Add((conn, ServerMessages.StateSync(_engine.State, recipient)));
-            foreach (var e in events) outbound.Add((conn, ServerMessages.Event(e)));
+            foreach (var e in events) outbound.Add((conn, ServerMessages.Event(PlayerView.RedactEvent(e, recipient))));
             if (pending is not null && pending.PlayerId == conn.PlayerId)
                 outbound.Add((conn, ServerMessages.TurnPrompt(pending.PlayerId, _engine.LegalMoves())));
         }

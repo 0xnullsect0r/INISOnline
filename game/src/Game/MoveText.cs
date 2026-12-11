@@ -29,12 +29,37 @@ public static class MoveText
         _ => move.Type.ToString(),
     };
 
-    public static string DescribeEvent(GameEvent e, Func<string, string> seatName, GameData data)
+    public static string DescribeEvent(GameEvent e, Func<string, string> seatName, GameData data,
+        Func<string, string>? territoryName = null)
     {
         var who = e.PlayerId is not null ? seatName(e.PlayerId) : null;
         var card = e.CardId is not null && data.TryGetCard(e.CardId, out var def) ? def.Name : e.CardId;
-        var parts = new[] { who, e.Kind, card, e.Detail }.Where(s => !string.IsNullOrEmpty(s));
-        return string.Join(" · ", parts);
+        var where = e.TerritoryId is not null ? territoryName?.Invoke(e.TerritoryId) ?? e.TerritoryId : null;
+        var n = int.TryParse(e.Detail, out var parsed) ? parsed : 0;
+        string Clans(int k) => k == 1 ? "1 clan" : $"{k} clans";
+        var text = e.Kind switch
+        {
+            "CardPlayed" => $"played {card}",
+            "Pass" => "passed",
+            "TakePretender" => "took a Pretender token",
+            "Resign" => "resigned",
+            "DrewEpic" => card is null ? "drew an Epic Tale" : $"drew the Epic Tale {card}",
+            "DeedGained" => "gained a Deed",
+            "ClansPlaced" => $"placed {Clans(n)} in {where}",
+            "ClanRemoved" => $"lost a clan in {where}",
+            "BuildingPlaced" => $"{(e.Detail ?? "building").ToLowerInvariant()} built in {where}",
+            "ClansMoved" => $"moved {Clans(n)} into {where}",
+            "AdvantageTaken" => $"took the Advantage {card}",
+            "ClashStarted" => $"started a clash in {where}",
+            "ClanSheltered" => $"sheltered a clan in {where}",
+            "Attack" => $"attacked {seatName(e.Detail ?? "")} in {where}",
+            "Withdraw" => $"withdrew {Clans(n)} to {where}",
+            "DiscardedToAttack" => $"discarded {card} to an attack",
+            "ClashEnded" => $"the clash in {where} ended",
+            "GameOver" => "wins the game",
+            _ => string.Join(" · ", new[] { e.Kind, card, where, e.Detail }.Where(x => !string.IsNullOrEmpty(x))),
+        };
+        return who is null ? char.ToUpperInvariant(text[0]) + text[1..] : $"{who} · {text}";
     }
 
     private static string CardName(GameData data, string? cardId) =>

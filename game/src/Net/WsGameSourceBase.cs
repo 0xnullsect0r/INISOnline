@@ -55,7 +55,9 @@ public abstract class WsGameSourceBase : IGameSource
             if (IsGameOver) return $"Winner: {SeatName(State.WinnerId ?? "?")}";
             if (IsSpectator) return "Spectating";
             if (Pending is { } p)
-                return p.PlayerId == MyPlayerId ? "Your move" : $"Waiting for {SeatName(p.PlayerId)}…";
+                return p.PlayerId != MyPlayerId ? $"Waiting for {SeatName(p.PlayerId)}…"
+                    // Our move was sent and the host has not answered yet.
+                    : _legal.Count == 0 ? "Sending your move…" : "Your move";
             return "—";
         }
     }
@@ -118,7 +120,7 @@ public abstract class WsGameSourceBase : IGameSource
                 return true;
             case Protocol.Event:
                 var ev = env.PayloadAs<GameEvent>();
-                if (ev is not null) AppendLog(MoveText.DescribeEvent(ev, SeatName, Data));
+                if (ev is not null) AppendLog(MoveText.DescribeEvent(ev, SeatName, Data, TerritoryName));
                 return true;
             case Protocol.Chat:
                 var chat = env.PayloadAs<ChatPayload>();

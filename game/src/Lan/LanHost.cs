@@ -272,7 +272,8 @@ public partial class LanHost : Node
         foreach (var conn in _conns.Where(c => c.Ws.GetReadyState() == WebSocketPeer.State.Open))
         {
             SendTo(conn, ServerMessages.StateSync(_engine!.State, conn.Spectator ? null : conn.PlayerId));
-            foreach (var e in events) SendTo(conn, ServerMessages.Event(e));
+            foreach (var e in events)
+                SendTo(conn, ServerMessages.Event(PlayerView.RedactEvent(e, conn.Spectator ? null : conn.PlayerId)));
             if (_engine.Pending is { } p && p.PlayerId == conn.PlayerId)
                 SendTo(conn, ServerMessages.TurnPrompt(p.PlayerId, _engine.LegalMoves()));
         }

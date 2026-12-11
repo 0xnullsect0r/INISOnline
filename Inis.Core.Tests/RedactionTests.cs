@@ -77,4 +77,15 @@ public class RedactionTests
         _ = PlayerView.Redact(e.State, e.State.Players[1].PlayerId);
         Assert.Equal(before, InisJson.SerializeState(e.State));
     }
+
+    [Fact]
+    public void Drawn_Epic_Tale_Is_Visible_Only_To_The_Drawer()
+    {
+        var e = new Inis.Core.Moves.GameEvent("DrewEpic", "p1", "some-tale");
+        Assert.Equal("some-tale", PlayerView.RedactEvent(e, "p1").CardId);
+        Assert.Null(PlayerView.RedactEvent(e, "p2").CardId);
+        Assert.Null(PlayerView.RedactEvent(e, null).CardId);
+        var played = new Inis.Core.Moves.GameEvent("CardPlayed", "p1", "some-card");
+        Assert.Equal("some-card", PlayerView.RedactEvent(played, "p2").CardId);
+    }
 }
