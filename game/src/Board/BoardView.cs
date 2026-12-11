@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using Godot;
@@ -105,16 +106,25 @@ public partial class BoardView : SubViewportContainer
     /// <summary>Builds tiles once, then refreshes pieces + highlights from the engine state.</summary>
     public void Sync(GameState state)
     {
-        if (_tiles.Count == 0) BuildTiles(state);
+        // Exploration adds territories mid-game: rebuild the ring whenever the set changes.
+        if (_tiles.Count != state.Territories.Count || state.Territories.Keys.Any(k => !_tiles.ContainsKey(k)))
+            BuildTiles(state);
         RefreshPieces(state);
     }
 
     private void BuildTiles(GameState state)
     {
+        foreach (var tile in _tiles.Values) tile.QueueFree();
+        _tiles.Clear();
+        _tileMaterials.Clear();
+
         var ids = new List<string>(state.Territories.Keys);
         ids.Sort(StringComparer.Ordinal);
         var n = Math.Max(ids.Count, 1);
         var ringRadius = n <= 2 ? 1.6f : 1.1f * n / Mathf.Pi + 1.4f;
+        // Frame the whole ring: closer for a small island, further as it grows.
+        _distance = Mathf.Clamp(ringRadius * 2.3f + 3f, 6f, 28f);
+        ApplyCamera();
 
         for (var i = 0; i < ids.Count; i++)
         {
@@ -145,6 +155,19 @@ public partial class BoardView : SubViewportContainer
         body.AddChild(shape);
         body.SetMeta("territory", territory.InstanceId);
         root.AddChild(body);
+
+        // Territory name floating above the tile, always facing the camera.
+        root.AddChild(new Label3D
+        {
+            Text = def.Name,
+            Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
+            FontSize = 40,
+            PixelSize = 0.009f,
+            OutlineSize = 10,
+            Modulate = new Color(0.93f, 0.89f, 0.82f),
+            Position = new Vector3(0, MeshFactory.HexHeight + 0.9f, 0),
+            NoDepthTest = true,
+        });
 
         _world.AddChild(root);
         return root;

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -191,19 +192,54 @@ public partial class GameHud : Screen
             var marks = string.Concat(
                 player == s.Brenn ? " ♚" : "",
                 player.HasPretenderToken ? " ✦" : "");
-            var info = Ui.Body(
-                $"{_source.SeatName(player.PlayerId)}{marks}\nclans {player.ClanReserve} · deeds {player.Deeds} · hand {player.Hand.Count}",
-                isCurrent ? Palette.GoldBright : Palette.Cream);
-            // A wrapping label in an HBox gets zero width unless it expands (one glyph per line).
-            info.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            var info = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            info.AddThemeConstantOverride("separation", 0);
+            var name = Ui.Body($"{_source.SeatName(player.PlayerId)}{marks}", isCurrent ? Palette.GoldBright : Palette.Cream);
+            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            info.AddChild(name);
+            var stats = new Label
+            {
+                Text = $"clans {player.ClanReserve} · deeds {player.Deeds} · hand {HandCount(player)}",
+                ClipText = true,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            };
+            stats.AddThemeFontSizeOverride("font_size", 15);
+            stats.AddThemeColorOverride("font_color", isCurrent ? Palette.GoldBright : Palette.Muted);
+            info.AddChild(stats);
             row.AddChild(info);
             _banners.AddChild(row);
         }
     }
 
+    /// <summary>Cards a player holds; during the draft that is what they have kept so far.</summary>
+    private int HandCount(PlayerState player)
+    {
+        var s = _source.State;
+        if (s.Draft is not { } d) return player.Hand.Count;
+        var seat = s.Players.IndexOf(player);
+        if (seat < 0) return 0;
+        // Cards kept in earlier rounds are folded back into the working hand, so count the
+        // larger of this round's picks and the previous round's quota.
+        var previous = d.Round > 0 ? d.KeepCounts[Math.Min(d.Round - 1, d.KeepCounts.Length - 1)] : 0;
+        return Math.Max(d.Held[seat].Count, previous) + d.Accumulated[seat].Count;
+    }
+
+    /// <summary>The log, with runs of the same line folded into "line ×n".</summary>
+    private static IEnumerable<string> FoldRepeats(IEnumerable<string> lines)
+    {
+        string? last = null; var n = 0;
+        foreach (var line in lines)
+        {
+            if (line == last) { n++; continue; }
+            if (last is not null) yield return n > 1 ? $"{last} ×{n}" : last;
+            last = line; n = 1;
+        }
+        if (last is not null) yield return n > 1 ? $"{last} ×{n}" : last;
+    }
+
     private void RefreshLog()
     {
-        _logLabel.Text = string.Join("\n", _source.Log.TakeLast(40));
+        _logLabel.Text = string.Join("\n", FoldRepeats(_source.Log).TakeLast(40));
         CallDeferred(nameof(ScrollLogToEnd));
     }
 
@@ -244,15 +280,22 @@ public partial class GameHud : Screen
         }
 
         var pendingName = _source.Pending is { } p ? _source.SeatName(p.PlayerId) : "";
+        var possessive = pendingName == "You" ? "Your" : $"{pendingName}'s";
         if (_source.Pending is { } pend && YourCards(pend.PlayerId) is { Length: > 0 } cards)
-            _actions.AddChild(Ui.Body($"{pendingName}'s cards: {cards}", Palette.Cream));
-        _actions.AddChild(Ui.Body($"{pendingName} — choose an action:", Palette.Gold));
+            _actions.AddChild(Ui.Body($"{possessive} cards: {cards}", Palette.Cream));
+
+        var moves = _source.LegalMoves();
+        var hint = ActionHint(moves);
+        _actions.AddChild(Ui.Body(hint is null ? $"{pendingName} — choose an action:" : $"{pendingName} — {hint}", Palette.Gold));
 
         if (_selectedTerritory is not null)
         {
             var targetRow = new HBoxContainer();
             targetRow.AddThemeConstantOverride("separation", 8);
-            targetRow.AddChild(Ui.Body($"Target: {_source.TerritoryName(_selectedTerritory)}", Palette.GoldBright));
+            var target = Ui.Body($"Target: {_source.TerritoryName(_selectedTerritory)}", Palette.GoldBright);
+            // A wrapping label in an HBox collapses to one glyph per line unless it expands.
+            target.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            targetRow.AddChild(target);
             var clear = new Button { Text = "Clear" };
             clear.Pressed += () => { _selectedTerritory = null; _board.SetSelected(null); RefreshActions(); };
             targetRow.AddChild(clear);
@@ -264,13 +307,58 @@ public partial class GameHud : Screen
         flow.AddThemeConstantOverride("v_separation", 8);
         _actions.AddChild(flow);
 
-        foreach (var move in _source.LegalMoves())
+        foreach (var move in moves)
         {
             var captured = move;
-            var button = new Button { Text = _source.Describe(move) };
+            var button = new Button { Text = _source.Describe(move), TooltipText = CardText(move.CardId) ?? "" };
             button.Pressed += () => Submit(captured);
             flow.AddChild(button);
         }
+
+        // What each offered card does (no hover on phones, so it is written out).
+        var texts = moves.Where(m => m.Type is MoveType.DraftPick or MoveType.PlayCard && m.CardId is not null)
+            .Select(m => m.CardId!).Distinct()
+            .Select(id => (Name: CardName(id), Text: CardText(id)))
+            .Where(c => !string.IsNullOrEmpty(c.Text))
+            .Select(c => $"[b]{c.Name}[/b] — {c.Text}")
+            .ToList();
+        if (texts.Count > 0)
+        {
+            // Capped height (scrolls) so the board keeps most of the screen.
+            var rules = new RichTextLabel
+            {
+                BbcodeEnabled = true, ScrollActive = true,
+                CustomMinimumSize = new Vector2(0, 96),
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                Text = string.Join("\n", texts),
+            };
+            rules.AddThemeFontSizeOverride("normal_font_size", 15);
+            rules.AddThemeFontSizeOverride("bold_font_size", 15);
+            rules.AddThemeColorOverride("default_color", Palette.Muted);
+            _actions.AddChild(rules);
+        }
+    }
+
+    private static string CardName(string id) =>
+        Inis.Core.Data.GameData.Default.TryGetCard(id, out var def) ? def.Name : id;
+
+    private static string? CardText(string? id) =>
+        id is not null && Inis.Core.Data.GameData.Default.TryGetCard(id, out var def) ? def.Text : null;
+
+    /// <summary>A one-line explanation of the decision in front of the player, or null.</summary>
+    private string? ActionHint(IReadOnlyList<Move> moves)
+    {
+        var s = _source.State;
+        if (s.Draft is { } d && moves.Any(m => m.Type == MoveType.DraftPick))
+        {
+            var seat = s.Players.FindIndex(pl => pl.PlayerId == _source.Pending!.PlayerId);
+            var keep = d.KeepCounts[Mathf.Clamp(d.Round, 0, d.KeepCounts.Length - 1)];
+            var left = seat >= 0 ? keep - d.Held[seat].Count : keep;
+            return $"draft round {d.Round + 1} of {d.KeepCounts.Length}: keep {left} more of these cards; the rest pass to the next player.";
+        }
+        if (_selectedTerritory is null && moves.Any(m => m.Type == MoveType.PlayCard))
+            return "play a card or pass. Tap a territory on the board first to choose where it acts; otherwise the game picks.";
+        return null;
     }
 
     private void Submit(Move move)
