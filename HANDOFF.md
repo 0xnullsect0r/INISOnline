@@ -3,6 +3,26 @@
 Newest entry first. `transfer.md` is the older, deeper design handoff (phases, engine
 contract, conventions); this file tracks the publishing work and what is really done.
 
+## 2026-12-11 00:00 (Claude Code): closed-beta pass, TestFlight public link, v1.2.4
+
+- **Multiplayer verified on production**: scripted 2 accounts + AI over `wss://…/api/ws/game` to
+  GameOver (no errors); client register → lobby (invite code, live seat push, AI seats) → game with a
+  remote second player; scripted 2-human + 2-AI game with no missing TurnPrompts. Test accounts deleted,
+  except one stray `joiner_d97685` (password lost when its script was killed; harmless).
+- **Client fixes (v1.2.4)**: the online lobby was unusable (seat labels one glyph per line); the
+  board never showed explored territories (tiles built once); camera fits the island; territory names;
+  card rules text + tooltips; draft-round guidance; tap-a-territory hint; readable action log;
+  "Sending your move…" state; the selected-target row no longer breaks the action bar.
+- **Server**: Epic Tale draws are redacted for other players (`PlayerView.RedactEvent`, server + LAN).
+  Prod needs `INIS_SERVER_IMAGE` → v1.2.4 on Web (done in this pass if noted below).
+- **TestFlight public link** `https://testflight.apple.com/join/QeVQYKF5` (external group "INIS beta
+  (public link)", build 1.2.3, beta review WAITING_FOR_REVIEW). New builds must be added to that
+  group and submitted for beta review (ASC API: `betaGroups/{id}/relationships/builds`,
+  `betaAppReviewSubmissions`); internal group gets all builds automatically.
+- App Store 1.2.3 still WAITING_FOR_REVIEW (left on 1.2.3 so the review isn't restarted).
+- Known gaps for later: board is a ring (no adjacency map); cards resolve with engine-chosen details
+  beyond the one territory target; the draft writes nothing to the online log.
+
 ## 2026-12-10 23:30 (Claude Code): Play closed test approved
 
 - Google **approved** the closed track "alpha": 1.2.0 is available to the "INIS testers" list.
