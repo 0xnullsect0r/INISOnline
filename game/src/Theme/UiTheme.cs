@@ -4,7 +4,7 @@ namespace INISOnline.Theme;
 
 /// <summary>
 /// Builds the single Godot <see cref="Godot.Theme"/> that styles every control: rounded slate
-/// panels, gold-accented tactile buttons, parchment headings. Built in code (rather than a
+/// panels, violet-accented tactile buttons (gold stays a secondary accent), parchment headings. Built in code (rather than a
 /// .tres) so the design system is reviewable and edited like any other source. Applied once at
 /// the root so all descendants inherit it.
 /// </summary>
@@ -41,16 +41,16 @@ public static class UiTheme
 
     private static void StyleButtons(Godot.Theme theme)
     {
-        var normal = Filled(Palette.Bronze, border: 2, borderColor: Palette.Gold);
-        var hover = Filled(Palette.Gold, border: 2, borderColor: Palette.GoldBright);
-        var pressed = Filled(Palette.Bronze.Darkened(0.15f), border: 2, borderColor: Palette.Gold);
+        var normal = Filled(Palette.VioletDeep, border: 2, borderColor: Palette.Violet);
+        var hover = Filled(Palette.Violet, border: 2, borderColor: Palette.VioletBright);
+        var pressed = Filled(Palette.VioletDeep.Darkened(0.2f), border: 2, borderColor: Palette.Violet);
         var disabled = Filled(Palette.SlateLight, border: 2, borderColor: Palette.Muted);
 
         theme.SetStylebox("normal", "Button", normal);
         theme.SetStylebox("hover", "Button", hover);
         theme.SetStylebox("pressed", "Button", pressed);
         theme.SetStylebox("disabled", "Button", disabled);
-        theme.SetStylebox("focus", "Button", Filled(new Color(0, 0, 0, 0), border: 2, borderColor: Palette.GoldBright));
+        theme.SetStylebox("focus", "Button", Filled(new Color(0, 0, 0, 0), border: 2, borderColor: Palette.VioletBright));
 
         theme.SetColor("font_color", "Button", Palette.Cream);
         theme.SetColor("font_hover_color", "Button", Palette.Ink);
@@ -78,7 +78,7 @@ public static class UiTheme
     {
         var box = Filled(Palette.Slate, radius: 8, border: 2, borderColor: Palette.Bronze);
         theme.SetStylebox("normal", "LineEdit", box);
-        theme.SetStylebox("focus", "LineEdit", Filled(Palette.Slate, radius: 8, border: 2, borderColor: Palette.GoldBright));
+        theme.SetStylebox("focus", "LineEdit", Filled(Palette.Slate, radius: 8, border: 2, borderColor: Palette.VioletBright));
         theme.SetColor("font_color", "LineEdit", Palette.Cream);
         theme.SetColor("font_placeholder_color", "LineEdit", Palette.Muted);
         theme.SetFontSize("font_size", "LineEdit", 18);

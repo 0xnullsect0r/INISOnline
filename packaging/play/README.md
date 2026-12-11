@@ -1,7 +1,7 @@
 # Google Play listing — INIS Online
 
-Package `com.aricummings.inisonline`. Graphics here are rendered from `game/icon.svg`
-(`icon-play.svg`, `feature-graphic.svg` → PNG with `rsvg-convert`).
+Package `com.aricummings.inisonline`. The icon and feature graphic are copied from nullsector-brand
+(`logos/inis/`, commit f778adb: the violet cairn); `game/art/icons/` holds the app icons from the same set.
 
 | File | Play Console field |
 | --- | --- |

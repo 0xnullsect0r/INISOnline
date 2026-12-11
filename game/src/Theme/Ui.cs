@@ -18,7 +18,7 @@ public static class Ui
     {
         var l = new Label { Text = text, HorizontalAlignment = HorizontalAlignment.Center };
         l.AddThemeFontSizeOverride("font_size", 64);
-        l.AddThemeColorOverride("font_color", Palette.GoldBright);
+        l.AddThemeColorOverride("font_color", Palette.VioletBright);
         return l;
     }
 

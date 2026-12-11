@@ -17,7 +17,12 @@ public static class Palette
     public static readonly Color SlateLight = Color.FromHtml("32434F");
     public static readonly Color SlatePanel = Color.FromHtml("2B3A45");
 
-    // Accents
+    // Brand accent: INIS Online violet (aricummings.com tokens), for interactive chrome and titles.
+    public static readonly Color Violet = Color.FromHtml("A77BF3");
+    public static readonly Color VioletBright = Color.FromHtml("C4A8F8");
+    public static readonly Color VioletDeep = Color.FromHtml("4A3470");
+
+    // Secondary accents: torc gold and bronze, for in-game details (labels, pieces, highlights)
     public static readonly Color Gold = Color.FromHtml("C9A24B");
     public static readonly Color GoldBright = Color.FromHtml("E3C36A");
     public static readonly Color Bronze = Color.FromHtml("9C6B3C");
