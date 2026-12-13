@@ -3,13 +3,13 @@
 
 Everything here is synthesized from scratch, so the audio is fully original and free of
 third-party licensing. Run from the repo root:  python3 tools/gen-audio.py
-Outputs 16-bit mono WAVs under game/audio/sfx and game/audio/music.
+Outputs 16-bit mono WAVs under web/public/audio and web/public/audio.
 """
 import math, os, struct, wave, random
 
 RATE = 22050
-SFX_DIR = "game/audio/sfx"
-MUSIC_DIR = "game/audio/music"
+SFX_DIR = "web/public/audio"
+MUSIC_DIR = "web/public/audio"
 
 
 def write_wav(path, samples):

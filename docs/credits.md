@@ -15,13 +15,13 @@ is fully original to this project and free of third-party licensing. Regenerate 
 
 | Asset | File | Used for |
 |-------|------|----------|
-| Ambient pad (looping) | `game/audio/music/menu_ambient.wav` | menu + in-game music |
-| Click | `game/audio/sfx/click.wav` | UI button press |
-| Draw | `game/audio/sfx/draw.wav` | card draw |
-| Place | `game/audio/sfx/place.wav` | clan / building placed |
-| Chime | `game/audio/sfx/chime.wav` | your-turn cue |
-| Victory | `game/audio/sfx/victory.wav` | game won |
-| Error | `game/audio/sfx/error.wav` | illegal action |
+| Ambient pad (looping) | `web/public/audio/menu_ambient.wav` | menu + in-game music |
+| Click | `web/public/audio/click.wav` | UI button press |
+| Draw | `web/public/audio/draw.wav` | card draw |
+| Place | `web/public/audio/place.wav` | clan / building placed |
+| Chime | `web/public/audio/chime.wav` | your-turn cue |
+| Victory | `web/public/audio/victory.wav` | game won |
+| Error | `web/public/audio/error.wav` | illegal action |
 
 A future pass may swap in curated CC0/CC-BY tracks (incompetech / FreePD / Pixabay /
 OpenGameArt); record exact track + author + license here if so.

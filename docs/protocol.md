@@ -9,7 +9,7 @@ broadcasts *state*.
 - Online: `wss://inis.aricummings.com/api/ws/game/{gameId}?access_token=<JWT>`.
 - Lobby push: `wss://inis.aricummings.com/api/ws/lobby/{lobbyId}?access_token=<JWT>` — the lobby
   view (same JSON as `GET /lobbies/{id}`) on connect and on every change, until `gameId` is set.
-- LAN: `ws://<host-ip>:<port>/ws/game/{gameId>` (discovery via UDP broadcast).
+- LAN play was part of the old Godot client and is not in the current client.
 - On connect the host sends `StateSync` (the player's redacted view) + a `TurnPrompt`.
 
 ## Envelope
