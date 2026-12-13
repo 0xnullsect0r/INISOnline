@@ -53,9 +53,9 @@
 }
 
 .clash-tray {
-  position: absolute; top: var(--s3); left: 50%; transform: translateX(-50%);
+  position: absolute; top: var(--s3); left: var(--s3);
   background: #0b131ce8; border: 1px solid var(--gold); border-radius: var(--r2);
-  padding: var(--s2) var(--s4); min-width: 220px;
+  padding: var(--s2) var(--s4); min-width: 200px; max-width: 46%;
   box-shadow: 0 8px 24px #000a;
 }
 .clash-tray .eyebrow { color: var(--gold-2); }
