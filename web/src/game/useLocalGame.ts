@@ -16,6 +16,8 @@ export interface GameView {
 }
 
 const AI_DELAY = 550;
+/** Automated UI tests set window.__fast to skip the pacing. */
+const aiDelay = () => ((window as unknown as { __fast?: boolean }).__fast ? 15 : AI_DELAY);
 
 export function useLocalGame(spec: NewGameSpec | null): GameView | null {
   const engine = useRef<LocalEngine | null>(null);
@@ -50,7 +52,7 @@ export function useLocalGame(spec: NewGameSpec | null): GameView | null {
       if (!eng) return;
       try { record(eng.aiStep().events); } catch (x) { setError(String(x)); }
       setTick((t) => t + 1);
-    }, AI_DELAY);
+    }, aiDelay());
     return () => clearTimeout(h);
   }, [aiToMove, tick, record]);
 
