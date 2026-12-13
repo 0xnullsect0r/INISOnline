@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+**/node_modules/
+web/dist/
+web/public/engine/
+web/android/
+web/ios/
+web/src-tauri/
+game/
+packaging/
+.git/
