@@ -3,6 +3,32 @@
 Newest entry first. `transfer.md` is the older, deeper design handoff (phases, engine
 contract, conventions); this file tracks the publishing work and what is really done.
 
+## 2026-12-13 (Claude Code): client rebuild in web/ (Ari: "redo everything you see")
+
+Plan: `docs/rebuild-plan.md`. The Godot client looked like a desktop panel on a phone; it is being
+replaced by a web client. Engine (`Inis.Core`), AI, server, protocol, store ids and signing stay.
+
+- **Engine on WebAssembly**: `Inis.Wasm` (.NET browser-wasm, `[JSExport]` JSON API, partial trimming +
+  `JsonSerializerIsReflectionEnabledByDefault`). `web/scripts/build-engine.sh` publishes it to
+  `web/public/engine` (gitignored, ~5 MB raw, 1.6 MB brotli; .gz/.br dropped so Android accepts the assets).
+- **web/**: Vite + React 19 + TS + motion. Direction "illuminated manuscript at night": night-sea ground,
+  parchment cards, violet only for interactive things, gold for honours, Alegreya SC + Alegreya Sans.
+  16 hand-drawn SVG territories (`src/art/territories.tsx`), island board with pinch/wheel zoom
+  (`ui/Board.tsx`), title, new game, game table (players bar, hand fan, prompt panel, draft picker,
+  clash tray, log, game over), online (sign in/register, lobby with live seats + invite code, WS games,
+  account deletion), How to play, save/continue local games, original SFX + mute.
+- **Tests**: `web/tests/play-local.mjs` plays full games through the UI (CI: 3 viewport sizes);
+  `web/tests/play-online.mjs` = 2 browsers + 2 AI on a real server, deletes its accounts (passed on prod).
+- **Mobile**: Capacitor 9 (`web/android`, `web/ios`), same id `com.aricummings.inisonline`. Verified on an
+  Android emulator (engine runs in the WebView). CLI needs Node 24: run `bun x --bun cap …` locally.
+  Icons/splash from `~/nullsector-brand/logos/inis` via `@capacitor/assets` (`web/assets/`).
+- **Release CI**: Android/iOS jobs now build the web client (gradle reads `INIS_VERSION[_CODE]` +
+  `INIS_KEYSTORE*`; iOS archives `web/ios/App` with the existing dist cert/profile and uploads with the
+  ASC key). Desktop installers are still the Godot ones until the Tauri step. **v2.0.0 will be the first
+  release of the new client** (versionCode 2000099 > 1020599).
+- Not done yet: Tauri desktop, `/play` on the site, LAN (dropped for now), App Store resubmission
+  (still needs Ari's iPhone recording; record it on v2.0.0).
+
 ## 2026-12-12 (Claude Code): card rules pass, hex island, v1.2.5; App Store 2.1 rejection
 
 - **App Store 1.2.3 was REJECTED (2.1 Information Needed)**, not a bug: Apple wants a screen recording
