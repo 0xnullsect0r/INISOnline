@@ -123,8 +123,7 @@ public abstract class WsGameSourceBase : IGameSource
                 if (ev is not null) AppendLog(MoveText.DescribeEvent(ev, SeatName, Data, TerritoryName));
                 return true;
             case Protocol.Chat:
-                var chat = env.PayloadAs<ChatPayload>();
-                if (chat is not null) AppendLog($"{SeatName(chat.FromPlayerId)}: {chat.Text}");
+                // Chat is not offered; ignore any that arrives.
                 return true;
             case Protocol.Error:
                 var err = env.PayloadAs<ErrorPayload>();
@@ -143,6 +142,5 @@ public abstract class WsGameSourceBase : IGameSource
 
     private sealed record HelloPayload(string GameId, string PlayerId, bool Spectator);
     private sealed record TurnPromptPayload(string PlayerId, List<Move> LegalMoves);
-    private sealed record ChatPayload(string FromPlayerId, string Text);
     private sealed record ErrorPayload(string Code, string Message);
 }

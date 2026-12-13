@@ -22,6 +22,13 @@ public sealed class TerritoryState
     /// <summary>Total Citadels here, including the Capital's (which functions as a Citadel).</summary>
     public int TotalCitadels => Citadels + (HasCapital ? 1 : 0);
 
+    /// <summary>Axial hex position on the island (see <see cref="HexGrid"/>); valid when <see cref="HasHex"/>.</summary>
+    public int HexQ { get; set; }
+    public int HexR { get; set; }
+
+    /// <summary>False for states saved before tiles had hex positions (clients then fall back to a ring).</summary>
+    public bool HasHex { get; set; }
+
     /// <summary>Instance ids of adjacent territories.</summary>
     public HashSet<string> Adjacent { get; init; } = new();
 

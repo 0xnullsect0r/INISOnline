@@ -64,6 +64,9 @@ public sealed class GameEngine
     /// <summary>Writes the live RNG position back into the (persistable) state.</summary>
     private void SyncRngCursor() => State.RngCursor = _rng.Cursor;
 
+    /// <summary>Seeded random draw for effects (e.g. Exploration drawing a territory tile).</summary>
+    internal int NextRandom(int maxExclusive) { var v = _rng.Next(maxExclusive); SyncRngCursor(); return v; }
+
     private void BuildEpicDeck()
     {
         foreach (var c in Data.Cards.Where(c => c.Type == CardType.EpicTale))
@@ -73,7 +76,8 @@ public sealed class GameEngine
 
     private void SetupBoard(int playerCount)
     {
-        // Initial tiles: one per player, placed in a ring so each touches two others.
+        // Initial tiles: one per player, laid out as a compact island where each new tile touches at
+        // least two placed ones (adjacency follows the hex grid).
         var tilePool = Data.Territories.Select(t => t.Id).ToList();
         _rng.Shuffle(tilePool);
         var placed = new List<TerritoryState>();
@@ -81,16 +85,9 @@ public sealed class GameEngine
         {
             var def = tilePool[i];
             var inst = new TerritoryState { InstanceId = $"T{i}", DefinitionId = def };
+            HexGrid.Place(inst, HexGrid.PickFreeHex(placed), placed);
             State.Territories[inst.InstanceId] = inst;
             placed.Add(inst);
-        }
-        for (var i = 0; i < placed.Count; i++)
-        {
-            var a = placed[i];
-            var b = placed[(i + 1) % placed.Count];
-            if (a == b) continue;
-            a.Adjacent.Add(b.InstanceId);
-            b.Adjacent.Add(a.InstanceId);
         }
 
         // Brenn chooses the Capital (deterministically the first placed tile) + a Sanctuary.

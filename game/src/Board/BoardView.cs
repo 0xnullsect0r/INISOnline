@@ -120,19 +120,41 @@ public partial class BoardView : SubViewportContainer
 
         var ids = new List<string>(state.Territories.Keys);
         ids.Sort(StringComparer.Ordinal);
-        var n = Math.Max(ids.Count, 1);
-        var ringRadius = n <= 2 ? 1.6f : 1.1f * n / Mathf.Pi + 1.4f;
-        // Frame the whole ring: closer for a small island, further as it grows.
-        _distance = Mathf.Clamp(ringRadius * 2.3f + 3f, 6f, 28f);
+        var positions = new Dictionary<string, Vector3>();
+        if (ids.Count > 0 && ids.All(id => state.Territories[id].HasHex))
+        {
+            // Real island: flat-top hexes on an axial grid; touching tiles are adjacent in the rules.
+            const float gap = 1.06f;
+            foreach (var id in ids)
+            {
+                var t = state.Territories[id];
+                var x = MeshFactory.HexRadius * gap * 1.5f * t.HexQ;
+                var z = MeshFactory.HexRadius * gap * Mathf.Sqrt(3f) * (t.HexR + t.HexQ / 2f);
+                positions[id] = new Vector3(x, 0, z);
+            }
+            // Centre the island on the orbit pivot.
+            var centre = positions.Values.Aggregate(Vector3.Zero, (a, b) => a + b) / positions.Count;
+            foreach (var id in ids) positions[id] -= centre;
+        }
+        else
+        {
+            // Older saved games have no hex positions: fall back to a ring.
+            var n = Math.Max(ids.Count, 1);
+            var ringRadius = n <= 2 ? 1.6f : 1.1f * n / Mathf.Pi + 1.4f;
+            for (var i = 0; i < ids.Count; i++)
+            {
+                var angle = Mathf.Tau * i / n;
+                positions[ids[i]] = new Vector3(Mathf.Cos(angle) * ringRadius, 0, Mathf.Sin(angle) * ringRadius);
+            }
+        }
+
+        // Frame the whole island: closer for a small one, further as it grows.
+        var extent = positions.Values.Select(p => new Vector2(p.X, p.Z).Length()).DefaultIfEmpty(0f).Max() + MeshFactory.HexRadius;
+        _distance = Mathf.Clamp(extent * 1.9f + 2f, 5f, 28f);
         ApplyCamera();
 
-        for (var i = 0; i < ids.Count; i++)
-        {
-            var territory = state.Territories[ids[i]];
-            var angle = Mathf.Tau * i / n;
-            var pos = new Vector3(Mathf.Cos(angle) * ringRadius, 0, Mathf.Sin(angle) * ringRadius);
-            _tiles[territory.InstanceId] = BuildTile(territory, pos);
-        }
+        foreach (var id in ids)
+            _tiles[id] = BuildTile(state.Territories[id], positions[id]);
     }
 
     private Node3D BuildTile(TerritoryState territory, Vector3 pos)
@@ -162,10 +184,10 @@ public partial class BoardView : SubViewportContainer
             Text = def.Name,
             Billboard = BaseMaterial3D.BillboardModeEnum.Enabled,
             FontSize = 40,
-            PixelSize = 0.009f,
+            PixelSize = 0.0065f,
             OutlineSize = 10,
             Modulate = new Color(0.93f, 0.89f, 0.82f),
-            Position = new Vector3(0, MeshFactory.HexHeight + 0.9f, 0),
+            Position = new Vector3(0, MeshFactory.HexHeight + 0.55f, -0.35f),
             NoDepthTest = true,
         });
 

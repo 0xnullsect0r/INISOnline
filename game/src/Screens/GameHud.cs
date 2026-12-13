@@ -354,7 +354,11 @@ public partial class GameHud : Screen
             var seat = s.Players.FindIndex(pl => pl.PlayerId == _source.Pending!.PlayerId);
             var keep = d.KeepCounts[Mathf.Clamp(d.Round, 0, d.KeepCounts.Length - 1)];
             var left = seat >= 0 ? keep - d.Held[seat].Count : keep;
-            return $"draft round {d.Round + 1} of {d.KeepCounts.Length}: keep {left} more of these cards; the rest pass to the next player.";
+            var kept = seat >= 0 ? d.Held[seat].Count : 0;
+            var picks = left == 1 ? "1 card" : $"{left} cards";
+            return $"draft round {d.Round + 1} of {d.KeepCounts.Length}: pick {picks} to keep (you will hold {keep}). "
+                 + (d.Round > 0 && kept == 0 ? "Cards you kept last round are back in this pile, so you can swap them. " : "")
+                 + "The rest pass to the next player.";
         }
         if (_selectedTerritory is null && moves.Any(m => m.Type == MoveType.PlayCard))
             return "play a card or pass. Tap a territory on the board first to choose where it acts; otherwise the game picks.";

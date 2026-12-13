@@ -112,13 +112,9 @@ public sealed class GameSession
         var env = Envelope.TryParse(json);
         if (env is null) { await SendAsync(conn, ServerMessages.Error("bad_envelope", "Malformed message."), ct); return; }
 
-        if (env.Type == Protocol.Chat)
-        {
-            var text = env.PayloadAs<ChatPayload>()?.Text;
-            if (!string.IsNullOrWhiteSpace(text))
-                await BroadcastAsync(new[] { ServerMessages.Chat(conn.PlayerId, text!.Trim()) }, ct);
-            return;
-        }
+        // Free-text chat is not offered (no moderation/reporting yet, App Store guideline 1.2):
+        // chat envelopes are accepted and dropped so older or modified clients can't relay text.
+        if (env.Type == Protocol.Chat) return;
 
         if (conn.IsSpectator)
         {
@@ -291,5 +287,4 @@ public sealed class GameSession
         await db.SaveChangesAsync(ct);
     }
 
-    private sealed record ChatPayload(string? Text);
 }

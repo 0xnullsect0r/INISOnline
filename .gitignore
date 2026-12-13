@@ -48,3 +48,4 @@ Thumbs.db
 INISServer/data/
 game/android/
 *.csproj.old
+__pycache__/

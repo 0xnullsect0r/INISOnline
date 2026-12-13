@@ -138,16 +138,26 @@ public static class EffectRegistry
         var anchor = e.Territory(m.TerritoryId) ?? e.State.Territories.Values.FirstOrDefault();
         if (anchor is null) return;
         var inPlay = e.State.Territories.Values.Select(t => t.DefinitionId).ToHashSet();
-        var nextDef = GameData.Default.Territories.FirstOrDefault(d => !inPlay.Contains(d.Id));
-        if (nextDef is null) return;
+        var pool = GameData.Default.Territories.Where(d => !inPlay.Contains(d.Id)).ToList();
+        if (pool.Count == 0) return;
+        var nextDef = pool[e.NextRandom(pool.Count)];   // draw from the remaining tile stack
 
         var inst = new TerritoryState { InstanceId = $"T{e.State.Territories.Count}", DefinitionId = nextDef.Id };
+        var placed = e.State.Territories.Values.ToList();
+        if (placed.All(t => t.HasHex))
+        {
+            // New tile touches the chosen territory and at least one more (INIS placement rule).
+            HexGrid.Place(inst, HexGrid.PickFreeHex(placed, anchor), placed);
+        }
+        else
+        {
+            // Legacy state without hex positions: link to the anchor and one more tile.
+            inst.Adjacent.Add(anchor.InstanceId);
+            anchor.Adjacent.Add(inst.InstanceId);
+            var second = placed.FirstOrDefault(t => t != anchor);
+            if (second is not null) { inst.Adjacent.Add(second.InstanceId); second.Adjacent.Add(inst.InstanceId); }
+        }
         e.State.Territories[inst.InstanceId] = inst;
-        inst.Adjacent.Add(anchor.InstanceId);
-        anchor.Adjacent.Add(inst.InstanceId);
-        // Touch a second existing territory to satisfy the "adjacent to two" rule when possible.
-        var second = e.State.Territories.Values.FirstOrDefault(t => t != inst && t != anchor);
-        if (second is not null) { inst.Adjacent.Add(second.InstanceId); second.Adjacent.Add(inst.InstanceId); }
         e.PlaceClans(p, inst, 1);
     }
 
