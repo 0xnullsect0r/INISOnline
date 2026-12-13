@@ -150,7 +150,7 @@ public partial class BoardView : SubViewportContainer
 
         // Frame the whole island: closer for a small one, further as it grows.
         var extent = positions.Values.Select(p => new Vector2(p.X, p.Z).Length()).DefaultIfEmpty(0f).Max() + MeshFactory.HexRadius;
-        _distance = Mathf.Clamp(extent * 1.9f + 2f, 5f, 28f);
+        _distance = Mathf.Clamp(extent * 1.5f + 1.8f, 4.2f, 28f);
         ApplyCamera();
 
         foreach (var id in ids)
