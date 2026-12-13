@@ -8,6 +8,7 @@ import type { GameView } from "../game/useLocalGame";
 import type { Catalogue, CardDef, ClanColor, GameState, Move, PlayerState, TerritoryDef } from "../game/types";
 import { HIDDEN } from "../game/types";
 import { describeEvent, describeMove, makeNames, type Names } from "../game/text";
+import { isMuted, onMuted, play as sfx, setMuted } from "../audio/sound";
 import "./table.css";
 
 export function Table({ game, cat, onExit }: { game: GameView; cat: Catalogue; onExit: () => void }) {
@@ -35,6 +36,22 @@ export function Table({ game, cat, onExit }: { game: GameView; cat: Catalogue; o
     setPicked(null);
   };
 
+  // Sounds: your turn, cards and clans, the end.
+  const lastId = game.events.length ? game.events[game.events.length - 1].id : 0;
+  const [heard, setHeard] = useState(lastId);
+  useEffect(() => {
+    if (lastId <= heard) return;
+    const fresh = game.events.filter((x) => x.id > heard).map((x) => x.e.Kind);
+    setHeard(lastId);
+    if (fresh.includes("GameOver")) sfx("victory");
+    else if (fresh.some((k) => k === "ClansPlaced" || k === "ClansMoved" || k === "BuildingPlaced")) sfx("place", 0.45);
+    else if (fresh.some((k) => k === "CardPlayed" || k === "DrewEpic")) sfx("draw", 0.45);
+  }, [lastId, heard, game.events]);
+  useEffect(() => { if (myTurn) sfx("chime", 0.5); }, [myTurn, state.Pending?.Kind]);
+  useEffect(() => { if (game.error) sfx("error", 0.4); }, [game.error]);
+  const [mutedNow, setMutedNow] = useState(isMuted());
+  useEffect(() => onMuted(setMutedNow), []);
+
   const recent = game.events.slice(-3).map(({ id, e }) => ({ id, text: describeEvent(e, names) })).filter((x) => x.text);
 
   return (
@@ -46,6 +63,9 @@ export function Table({ game, cat, onExit }: { game: GameView; cat: Catalogue; o
         ))}
         <div className="spacer" />
         <span className="round">Round {state.RoundNumber} · {phaseLabel(state)}</span>
+        <button className="btn btn-quiet icon" onClick={() => setMuted(!mutedNow)} aria-label={mutedNow ? "Sound on" : "Sound off"}>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" stroke="none" />{mutedNow ? <path d="M17 9l5 6M22 9l-5 6" /> : <path d="M17 8.5a5 5 0 0 1 0 7M19.5 6a8.5 8.5 0 0 1 0 12" />}</svg>
+        </button>
         <button className="btn btn-quiet icon" onClick={() => setLogOpen((o) => !o)} aria-label="Game log">☰</button>
         <button className="btn btn-quiet icon" onClick={onExit} aria-label="Leave game">✕</button>
       </header>

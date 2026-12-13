@@ -15,4 +15,7 @@ if (Capacitor.isNativePlatform()) {
   StatusBar.setBackgroundColor({ color: "#0b131c" }).catch(() => {});
 }
 
+import { prime } from "./audio/sound";
+addEventListener("pointerdown", () => prime(), { once: true });
+
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
