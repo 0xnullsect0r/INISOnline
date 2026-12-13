@@ -13,8 +13,9 @@ android {
     defaultConfig {
         applicationId "com.aricummings.inisonline"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Release CI sets these (versionCode = X·1e6 + Y·1e4 + Z·100 + 99, the scheme the store listing already uses).
+        versionCode((System.getenv("INIS_VERSION_CODE") ?: "1").toInteger())
+        versionName(System.getenv("INIS_VERSION") ?: "0.0.0-dev")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,9 +23,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            // Upload key from CI secrets (same keystore as the listing); absent locally → unsigned release.
+            def ks = System.getenv("INIS_KEYSTORE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("INIS_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("INIS_KEY_ALIAS")
+                keyPassword System.getenv("INIS_KEY_PASSWORD") ?: System.getenv("INIS_KEYSTORE_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
-            minifyEnabled true
+            if (System.getenv("INIS_KEYSTORE")) signingConfig signingConfigs.release
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

@@ -36,3 +36,24 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build server image
         run: docker build -f INISServer/Dockerfile -t inisserver:ci .
+
+  web:
+    name: Web client (build + full game in a browser)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - uses: oven-sh/setup-bun@v2
+      - name: Build (engine → wasm, typecheck, bundle)
+        working-directory: web
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+      - name: Play full games through the UI (phone landscape, phone portrait, desktop)
+        working-directory: web
+        run: |
+          npx playwright install --with-deps chromium
+          npx vite preview --port 5317 --host 127.0.0.1 &
+          sleep 3
+          for size in "844 390" "390 844" "1440 900"; do node tests/play-local.mjs http://127.0.0.1:5317/ $size; done

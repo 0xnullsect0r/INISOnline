@@ -1,7 +1,8 @@
 name: Release
 
 # Tag-driven release: pushing vX.Y.Z builds every client (Linux tarball + Flatpak, Windows
-# MSI + zip, macOS DMG, Android APK + AAB, iOS Xcode build), the server image, and publishes
+# MSI + zip, macOS DMG from the Godot client until the desktop moves to the web client; Android
+# APK + AAB and iOS from the web client in web/ via Capacitor), the server image, and publishes
 # a GitHub Release with SHA256SUMS. The AAB then goes to Google Play (track from the
 # PLAY_TRACK variable, default "internal"). A tag with a suffix (v1.2.0-rc.1) publishes a
 # pre-release and skips Play. ci.yml remains the per-push build/test gate.
@@ -232,35 +233,44 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
       - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: "17" }
-      - uses: chickensoft-games/setup-godot@v2
-        with: { version: "${{ env.GODOT_VERSION }}", use-dotnet: true, include-templates: true }
-      - name: Android SDK packages
+        with: { distribution: temurin, java-version: "21" }
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - name: Build the web app (engine → wasm, React → dist) and sync Android
+        working-directory: web
         run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "platform-tools" >/dev/null
+          bun install --frozen-lockfile
+          bun run build
+          npx cap sync android
       - name: Keystore
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KS" ]; then
             echo "$KS" | base64 -d > "$RUNNER_TEMP/release.keystore"
-            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+            echo "INIS_KEYSTORE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
           else
-            echo "::warning::No ANDROID_KEYSTORE_BASE64: debug-signed Android builds, no Play upload."
+            echo "::warning::No ANDROID_KEYSTORE_BASE64: unsigned Android builds, no Play upload."
           fi
-      - name: Export
+      - name: Gradle (signed APK + AAB)
+        working-directory: web/android
         env:
-          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.ANDROID_KEY_ALIAS }}
-          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          INIS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          INIS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          INIS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          # Godot 4.4 templates live where setup-godot put them.
-          export GODOT_TEMPLATES_DIR=$(dirname "$(find / -name android_source.zip -path '*export_templates*' 2>/dev/null | head -1)" | xargs dirname)
-          tools/android-export.sh "${TAG#v}" dist
-          if [ -n "${GODOT_ANDROID_KEYSTORE_RELEASE_PATH:-}" ]; then
+          V=${TAG#v}; P=${V%%-*}; IFS=. read -r X Y Z <<< "$P"
+          export INIS_VERSION="$V" INIS_VERSION_CODE=$((X*1000000 + Y*10000 + Z*100 + 99))
+          echo "versionName=$INIS_VERSION versionCode=$INIS_VERSION_CODE"
+          ./gradlew --no-daemon assembleRelease bundleRelease
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp app/build/outputs/apk/release/app-release*.apk "$GITHUB_WORKSPACE/dist/INISOnline-$V-android.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$GITHUB_WORKSPACE/dist/INISOnline-$V-android.aab"
+          if [ -n "${INIS_KEYSTORE:-}" ]; then
             BT=$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)
-            "$ANDROID_HOME/build-tools/$BT/apksigner" verify --print-certs dist/*.apk | head -3
-            jarsigner -verify dist/*.aab >/dev/null && echo "AAB signature OK"
+            "$ANDROID_HOME/build-tools/$BT/apksigner" verify --print-certs "$GITHUB_WORKSPACE"/dist/*.apk | head -3
+            jarsigner -verify "$GITHUB_WORKSPACE"/dist/*.aab >/dev/null && echo "AAB signature OK"
           fi
       - name: Remove keystore
         if: ${{ always() }}
@@ -270,81 +280,37 @@ jobs:
 
   # ---------------------------------------------------------------- iOS
   ios:
-    name: iOS (Xcode build → TestFlight)
+    name: iOS (Xcode archive → TestFlight)
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
-      - uses: chickensoft-games/setup-godot@v2
-        with: { version: "${{ env.GODOT_VERSION }}", use-dotnet: true, include-templates: true }
-      - name: Apple signing inventory (metadata only)
-        env:
-          APPLE_PROVISIONING_PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE }}
-          APPLE_CERT_P12: ${{ secrets.APPLE_CERT_P12 }}
-          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
-          IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - name: Build the web app and sync iOS
+        working-directory: web
         run: |
-          for v in APPLE_PROVISIONING_PROFILE IOS_PROVISIONING_PROFILE; do
-            [ -n "${!v}" ] || { echo "$v: not set"; continue; }
-            echo "${!v}" | base64 -d > "$RUNNER_TEMP/p.mobileprovision" 2>/dev/null || { echo "$v: not base64"; continue; }
-            security cms -D -i "$RUNNER_TEMP/p.mobileprovision" > "$RUNNER_TEMP/p.plist" 2>/dev/null || { echo "$v: not a profile"; continue; }
-            echo "$v: name=$(plutil -extract Name raw "$RUNNER_TEMP/p.plist") platform=$(plutil -extract Platform.0 raw "$RUNNER_TEMP/p.plist") \
-          appid=$(plutil -extract Entitlements.application-identifier raw "$RUNNER_TEMP/p.plist" 2>/dev/null) \
-          expires=$(plutil -extract ExpirationDate raw "$RUNNER_TEMP/p.plist") \
-          devices=$(plutil -extract ProvisionedDevices raw "$RUNNER_TEMP/p.plist" 2>/dev/null | head -c 3 || echo none)"
-          done
-          if [ -n "$APPLE_CERT_P12" ]; then
-            KC=$RUNNER_TEMP/inv.keychain-db; security create-keychain -p x "$KC"; security unlock-keychain -p x "$KC"
-            echo "$APPLE_CERT_P12" | base64 -d > "$RUNNER_TEMP/c.p12"
-            security import "$RUNNER_TEMP/c.p12" -P "$APPLE_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KC" >/dev/null
-            echo "APPLE_CERT_P12 identities:"; security find-identity -v -p codesigning "$KC" | sed -E 's/[0-9A-F]{40}/<sha1>/'
-            security delete-keychain "$KC"
-          fi
-          rm -f "$RUNNER_TEMP"/p.* "$RUNNER_TEMP/c.p12"
-      - name: Export Xcode project
-        env:
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          V=${TAG#v}; python3 tools/set-version.py "$V"
-          P=game/export_presets.cfg
-          python3 - "$P" "$APPLE_TEAM_ID" <<'PY'
-          import re, sys
-          path, team = sys.argv[1:]
-          s = open(path).read()
-          i = s.index('name="iOS"'); j = s.index('.options]', i) + len('.options]\n')
-          extra = f'application/export_project_only=true\napplication/app_store_team_id="{team}"\napplication/export_method_release=0\n'
-          s = s[:j] + extra + s[j:]
-          open(path, 'w').write(s)
-          PY
-          dotnet build game/INISOnline.sln -c ExportRelease
-          mkdir -p build/ios
-          godot --headless --path game --export-release "iOS" "$GITHUB_WORKSPACE/build/ios/INISOnline.xcodeproj" || true
-          ls -la build/ios
-          test -d build/ios/INISOnline.xcodeproj
-          # Godot 4.4 hardcodes iOS 12.0 in its Xcode template; App Store Connect needs >= 15.
-          sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]+;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' build/ios/INISOnline.xcodeproj/project.pbxproj
-          PLIST=$(ls build/ios/INISOnline/INISOnline-Info.plist 2>/dev/null || find build/ios -maxdepth 2 -name '*-Info.plist' | head -1)
-          echo "Info.plist: $PLIST"
-          /usr/libexec/PlistBuddy -c "Set :MinimumOSVersion 15.0" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :MinimumOSVersion string 15.0" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST"
-          grep -c "IPHONEOS_DEPLOYMENT_TARGET = 15.0" build/ios/INISOnline.xcodeproj/project.pbxproj
+          bun install --frozen-lockfile
+          bun run build
+          npx cap sync ios
       - name: Archive, sign, upload
         env:
           IOS_DIST_P12: ${{ secrets.IOS_DIST_P12 }}
           IOS_DIST_P12_PASSWORD: ${{ secrets.IOS_DIST_P12_PASSWORD }}
-          IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE || secrets.APPLE_PROVISIONING_PROFILE }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
           ASC_API_KEY_P8: ${{ secrets.ASC_API_KEY_P8 }}
           ASC_API_KEY_ID: ${{ secrets.ASC_API_KEY_ID }}
           ASC_API_KEY_ISSUER_ID: ${{ secrets.ASC_API_KEY_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          cd build/ios
+          cd web/ios/App
+          V=${TAG#v}; P=${V%%-*}; IFS=. read -r X Y Z <<< "$P"
+          BUILD=$((X*1000000 + Y*10000 + Z*100 + 99))
           if [ -z "$IOS_DIST_P12" ] || [ -z "$IOS_PROVISIONING_PROFILE" ]; then
             echo "::warning::No iOS distribution signing secrets: compile check only (no .ipa, no TestFlight)."
-            xcodebuild -project INISOnline.xcodeproj -scheme INISOnline -configuration Release \
+            xcodebuild -project App.xcodeproj -scheme App -configuration Release \
               -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build | tail -20
             exit 0
           fi
@@ -358,10 +324,11 @@ jobs:
           echo "$IOS_PROVISIONING_PROFILE" | base64 -d > "$RUNNER_TEMP/app.mobileprovision"
           UUID=$(security cms -D -i "$RUNNER_TEMP/app.mobileprovision" | plutil -extract UUID raw -)
           cp "$RUNNER_TEMP/app.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
-          xcodebuild -project INISOnline.xcodeproj -scheme INISOnline -configuration Release \
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -archivePath "$RUNNER_TEMP/INIS.xcarchive" -destination 'generic/platform=iOS' archive \
+            MARKETING_VERSION="$P" CURRENT_PROJECT_VERSION="$BUILD" \
             CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$APPLE_TEAM_ID" PROVISIONING_PROFILE_SPECIFIER="$UUID" \
-            CODE_SIGN_IDENTITY="Apple Distribution" IPHONEOS_DEPLOYMENT_TARGET=15.0 | tail -20
+            CODE_SIGN_IDENTITY="Apple Distribution" | tail -20
           cat > "$RUNNER_TEMP/export.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -375,19 +342,12 @@ jobs:
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/INIS.xcarchive" -exportPath "$RUNNER_TEMP/ipa" \
             -exportOptionsPlist "$RUNNER_TEMP/export.plist"
           mkdir -p "$GITHUB_WORKSPACE/dist-ios"
-          cp "$RUNNER_TEMP"/ipa/*.ipa "$GITHUB_WORKSPACE/dist-ios/INISOnline-${TAG#v}-ios.ipa"
-          if [ "${{ github.event_name }}" = push ] && [[ "$TAG" != *-* ]]; then
-            IPA=$(ls "$GITHUB_WORKSPACE/dist-ios/"*.ipa)
-            if [ -n "$ASC_API_KEY_P8" ]; then
-              mkdir -p ~/.appstoreconnect/private_keys
-              echo "$ASC_API_KEY_P8" | base64 -d > ~/.appstoreconnect/private_keys/AuthKey_$ASC_API_KEY_ID.p8
-              xcrun altool --upload-app -f "$IPA" -t ios --apiKey "$ASC_API_KEY_ID" --apiIssuer "$ASC_API_KEY_ISSUER_ID" \
-                || echo "::warning::TestFlight upload failed"
-            elif [ -n "$APPLE_APP_PASSWORD" ]; then
-              # Same Apple ID + app-specific password the macOS notarization uses.
-              xcrun altool --upload-app -f "$IPA" -t ios -u "$APPLE_ID" -p "$APPLE_APP_PASSWORD" \
-                || echo "::warning::TestFlight upload failed"
-            fi
+          cp "$RUNNER_TEMP"/ipa/*.ipa "$GITHUB_WORKSPACE/dist-ios/INISOnline-$V-ios.ipa"
+          if [ "${{ github.event_name }}" = push ] && [[ "$TAG" != *-* ]] && [ -n "$ASC_API_KEY_P8" ]; then
+            mkdir -p ~/.appstoreconnect/private_keys
+            echo "$ASC_API_KEY_P8" | base64 -d > ~/.appstoreconnect/private_keys/AuthKey_$ASC_API_KEY_ID.p8
+            xcrun altool --upload-app -f "$GITHUB_WORKSPACE"/dist-ios/*.ipa -t ios --apiKey "$ASC_API_KEY_ID" --apiIssuer "$ASC_API_KEY_ISSUER_ID" \
+              || echo "::warning::TestFlight upload failed"
           fi
       - name: Clean up
         if: ${{ always() }}
