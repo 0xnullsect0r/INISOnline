@@ -25,6 +25,11 @@ contract, conventions); this file tracks the publishing work and what is really 
   aricummings.com v0.2.3 (tagged); INIS DB backup timer files committed there (already installed on Web).
 - Local AriPC: aspnet-runtime + dotnet-runtime-8.0 installed, so `dotnet test Inis.slnx` runs locally (103 + 9).
 - Client playtested (virtual KWin session, OpenGL driver: `godot --path game --rendering-driver opengl3`).
+- **v1.2.5 released** (all jobs green): Play alpha committed; iOS build 1.2.5 VALID, added to the public
+  TestFlight group, beta review WAITING_FOR_REVIEW. **Prod server on v1.2.5** (`.env` backup
+  `.env.pre-inis-v1.2.5` on Web). Soak test `~/.cache/inis-work/mp_soak.py <api-base> <seed>` (2 scripted
+  humans + 2 AI over WS, deletes its accounts): clean locally (4 games) and on prod.
+- Ari DM'd (via Aetheris): closed beta genuinely playable.
 
 ## 2026-12-11 00:00 (Claude Code): closed-beta pass, TestFlight public link, v1.2.4
 
