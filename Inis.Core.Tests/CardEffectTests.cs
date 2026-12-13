@@ -24,7 +24,7 @@ public class CardEffectTests
         s.Players[0].Hand.Add("action.new_clans");
         var engine = SeasonEngine(s);
         engine.Apply(new Move { Type = MoveType.PlayCard, CardId = "action.new_clans", TerritoryId = "T0", Amount = 3 });
-        Assert.Equal(4, s.Territories["T0"].ClansOf(ClanColor.Red));
+        Assert.Equal(3, s.Territories["T0"].ClansOf(ClanColor.Red)); // New Clans places two
     }
 
     [Fact]
@@ -83,6 +83,7 @@ public class CardEffectTests
     {
         var s = NewState(2);
         var t = AddTerritory(s, "T0", (ClanColor.Red, 1));
+        s.CapitalInstanceId = "T0";          // it places in the Capital's territory
         s.Players[0].Hand.Add("epic.stone_of_fal");
         var engine = SeasonEngine(s);
         engine.Apply(new Move { Type = MoveType.PlayCard, CardId = "epic.stone_of_fal", TerritoryId = "T0" });
@@ -105,7 +106,7 @@ public class CardEffectTests
     [Fact]
     public void Playing_Any_Card_Resolves_Without_Error()
     {
-        foreach (var card in GameData.Default.Cards.Where(c => c.Type != CardType.Reference))
+        foreach (var card in GameData.Default.Cards.Where(c => c.Type != CardType.Reference && c.HasSeasonHalf))
         {
             var s = NewState(2);
             var t0 = AddTerritory(s, "T0", (ClanColor.Red, 2), (ClanColor.Blue, 1));
@@ -114,6 +115,7 @@ public class CardEffectTests
             s.EpicDeck.Add("epic.the_dagda");
             s.ActionDiscard.Add("action.bard");
             s.Players[0].Hand.Add(card.Id);
+            s.Players[0].Hand.Add("action.new_clans"); // so Druid is never the last Action card
             var engine = SeasonEngine(s);
 
             var ex = Record.Exception(() => engine.Apply(new Move

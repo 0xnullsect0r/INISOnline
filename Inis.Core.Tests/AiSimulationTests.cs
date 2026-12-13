@@ -21,12 +21,16 @@ public class AiSimulationTests
     /// <summary>Total clans for a color on the board.</summary>
     private static int OnBoard(GameState s, ClanColor c) => s.Territories.Values.Sum(t => t.ClansOf(c));
 
+    /// <summary>Clans held on Dagda's Cauldron during a clash (returned when it ends).</summary>
+    private static int InCauldron(GameState s, ClanColor c)
+        => s.ActiveClash is { CauldronColor: { } cc } clash && cc == c ? clash.CauldronCount : 0;
+
     private static void AssertInvariants(GameEngine e)
     {
         var s = e.State;
         // Clan conservation: every player's clans are either on the board or in reserve.
         foreach (var p in s.Players)
-            Assert.True(OnBoard(s, p.Color) + p.ClanReserve == 12,
+            Assert.True(OnBoard(s, p.Color) + p.ClanReserve + InCauldron(s, p.Color) == 12,
                 $"Clan conservation broken for {p.PlayerId}: board+reserve != 12.");
         // No negative clan stacks ever persist.
         Assert.All(s.Territories.Values, t => Assert.All(t.Clans.Values, v => Assert.True(v >= 0)));

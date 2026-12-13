@@ -69,6 +69,15 @@ public sealed class GameState
     /// <summary>What the engine is waiting on right now (whose move, and what kind).</summary>
     public PendingDecision? Pending { get; set; }
 
+    /// <summary>An open optional Triskel window (see <see cref="ReactionWindow"/>), or null.</summary>
+    public ReactionWindow? Reaction { get; set; }
+
+    /// <summary>The Season card played on the current turn, until the turn ends.</summary>
+    public SeasonPlayRecord? LastSeasonPlay { get; set; }
+
+    /// <summary>Advantage cards played this round (they return to the chieftains at the next Assembly).</summary>
+    public List<string> PlayedAdvantages { get; init; } = new();
+
     /// <summary>Count of consecutive passes in the current Season (ends the phase at == player count).</summary>
     public int ConsecutivePasses { get; set; }
 

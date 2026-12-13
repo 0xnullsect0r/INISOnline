@@ -93,32 +93,42 @@ The clash ends when no exposed clans remain or all involved agree to stop; shelt
 clans then leave their Citadels.
 
 ## Transcription status (each data row carries a `verified` flag)
-- [x] **Territories (16):** all names verified — Meadows, Forest, Mountains,
-  Highlands, Misty Lands, Cove, Salt Mine, Iron Mine, Stone Circle, Swamp, Lost
-  Vale, Gates of Tír na nÓg, Hills, Valley, Plains, Moor. (Replaced the earlier
-  provisional "Wasteland"/"Shore" with the real **Plains**/**Moor**; no tile starts
-  with a Sanctuary — that was also corrected.)
-- [x] **Action cards (17 base):** all names verified. Effects verified for all
-  except `Coalition` and `The King and the Land` (effect still provisional). The 6
-  *Seasons of Inis* Action cards are present (names from BGG/EOG) with provisional
-  effects (`verified:false`, `expansion` set).
-- [~] **Advantage cards (16):** effects verified for Meadows, Forest, Highlands,
-  Misty Lands, Cove, Salt Mine, Iron Mine, Stone Circle, Lost Vale, Hills, Moor.
-  Still provisional: Mountains, Swamp, Gates of Tír na nÓg, Valley, Plains.
-- [~] **Epic Tales (30):** all 30 real names verified (Diarmuid & Gráinne, Eriu,
-  Battle Frenzy, Kernunos' Sanctuary, The Otherworld, Balor's Eye, The Battle of
-  Moytura, Deirdre's Beauty, Tale of Cúchulain, Dagda's Club, Dagda's Harp, Lug's
-  Spear, Dagda's Cauldron, Tuan's Memory, The Morrigan, Cathbad's Word, The
-  Champion's Share, The Stone of Fal, Oengus's Ploy, Tailtu's Land, Breas' Tyranny,
-  Ogma's Eloquence, Streng's Resolve, The Dagda, Manannan's Horses, Children of
-  Dana, The Fianna, Maeve's Wealth, Lug Samildanach, Nuada Silverhand). Effects
-  verified for Balor's Eye, The Battle of Moytura, Deirdre's Beauty, Tale of
-  Cúchulain, Lug's Spear, The Morrigan, The Stone of Fal, Ogma's Eloquence, Lug
-  Samildanach; the rest carry paraphrased provisional effects.
-- [x] Clash maneuver rules — transcribed (above).
-- [x] Setup / board layout / first Brenn / draft — transcribed (above).
-- [x] Pretender/victory adjudication + Brenn tie-break — transcribed (above).
+Re-checked 2026-12-12 against the official rulebook (2016), the designer-approved card
+clarifications ("Inis All Cards Clarifications", rulings 2019–2022), the "Inis Illustrated
+Cards" transcription and the clarifications approved by Christian Martinez.
+- [x] **Territories (16):** names verified. Tile effect: **Mountains** (moving clans in costs one
+  of them or an Action card; the engine picks: a clan if two or more moved, else the least useful
+  Action card). **Gates of Tír na nÓg**'s tile effect could not be confirmed and is not modelled.
+  No Citadel can be built in the Swamp (so the Capital is never placed there).
+- [x] **Action cards (17 base):** Bard, Citadel, Conquest, Craftsmen & Peasants, Druid,
+  Exploration, Festival, Geis, Master Craftsman*, Migration, New Alliance, New Clans,
+  Sanctuary, Scouts & Spies*, Warlord, Emissaries*, Raid* (*4-player only). The earlier
+  "Coalition" and "The King and the Land" were not real cards and were removed; Emissaries and
+  Raid moved from the expansion to the base deck.
+- [~] **Seasons of Inis Action cards:** the expansion adds 4 new cards (5th player) and replaces
+  Exploration and Druid. Only Clans' Harmony and Fili are present, with provisional effects; a
+  5-player Seasons deck is topped up with extra base cards until the other two are known.
+- [x] **Advantage cards (16)** and **Epic Tales (30):** every effect verified; texts paraphrased.
 
-> Remaining `verified:false` rows are effect texts that still need a final card-image
-> spot-check (the Esoteric Order summary and rulebook describe mechanics but not
-> every individual Advantage/Epic Tale card verbatim). Names and counts are final.
+## How the engine plays cards
+- **Season plays** only offer cards with a Season half. A play only needs the territory the
+  player tapped; every other choice (sources, amounts, victims, which card to keep) is filled
+  in with a sensible choice for that player. Druid can't be your last Action card; Deirdre's
+  Beauty needs a clan on the board.
+- **Triskel windows** (optional prompts; "Don't play a card" declines):
+  - before a Season card resolves: other players may cancel it with **Geis** (Action cards) or
+    **The Dagda** (Epic Tales / Advantage cards);
+  - when a turn ends: the player's **Valley, Cove, Salt Mine, Lost Vale** (after a Season card),
+    **Forest, Stone Circle, Master Craftsman** (after an Epic Tale); then others' **Lug
+    Samildanach** (after an Action card) and **Oengus's Ploy** (take the next turn);
+  - after an Attack: the attacker's **Streng's Resolve, Raid, Bard** (Bard only if a clan fell);
+  - a clash in the Highlands reaching maneuvers: **Highlands**;
+  - the end of the draft: **Cathbad's Word**.
+- **In clashes**, at your maneuver: **Ogma's Eloquence, Tale of Cúchulain, The Battle of
+  Moytura, The Fianna** (as maneuvers), **Warlord** (place a clan, choose the next maneuver),
+  **Battle Frenzy, Lug's Spear**, and **Iron Mine** with an Attack. When attacked: **Hills**
+  (in the Hills), **Dagda's Club**, **Diarmuid and Gráinne**, **Dagda's Cauldron**.
+- **Automatic:** **Meadows** (on your next Epic Tale draw: draw two, keep the better) and
+  **Mountains** (on moving into the Mountains). **Moor** is a free look on your own turn.
+- Simplifications: Triskels can't answer Triskels; Geis/The Dagda only answer Season plays;
+  automatic choices use a fixed card-value ranking (`Effects/CardValue.cs`).

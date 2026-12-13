@@ -5,6 +5,7 @@ using Inis.Core.Data;
 using Inis.Core.Debug;
 using Inis.Core.Model;
 using Inis.Core.Moves;
+using Inis.Core.Net;
 using Inis.Core.Rules;
 
 namespace INISOnline.Game;
@@ -55,7 +56,7 @@ public sealed class LocalGame : IGameSource
     public string TerritoryName(string instanceId) =>
         State.Territories.TryGetValue(instanceId, out var t) ? _data.Territory(t.DefinitionId).Name : instanceId;
 
-    public string Describe(Move move) => MoveText.Describe(move, SeatName, _data);
+    public string Describe(Move move) => MoveText.Describe(move, SeatName, _data, Pending?.Kind);
 
     public void Submit(Move move)
     {
@@ -93,9 +94,12 @@ public sealed class LocalGame : IGameSource
         return true;
     }
 
+    /// <summary>Whose secrets the log may show: the single human vs AI, or nobody's in hotseat (shared screen).</summary>
+    private string? Viewer => Seats.Count(s => !s.IsAi) == 1 ? Seats.First(s => !s.IsAi).PlayerId : null;
+
     private void Record(IReadOnlyList<GameEvent> events)
     {
-        foreach (var e in events) LogLines.Add(MoveText.DescribeEvent(e, SeatName, _data, TerritoryName));
+        foreach (var e in events) LogLines.Add(MoveText.DescribeEvent(PlayerView.RedactEvent(e, Viewer), SeatName, _data, TerritoryName));
         if (LogLines.Count > 200) LogLines.RemoveRange(0, LogLines.Count - 200);
     }
 }

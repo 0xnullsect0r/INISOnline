@@ -28,7 +28,9 @@ public class GameDataTests
         int Total(CardType t) => data.Cards.Where(c => c.Type == t).Sum(c => c.Count);
 
         Assert.Equal(16, data.Territories.Count);
-        Assert.Equal(23, Total(CardType.Action));
+        Assert.Equal(21, Total(CardType.Action));   // 17 base + 4 Seasons of Inis entries
+        Assert.Equal(17, data.Cards.Where(c => c.Type == CardType.Action && c.Expansion is null).Sum(c => c.Count));
+        Assert.Equal(4, data.Cards.Count(c => c.Type == CardType.Action && c.Expansion is null && c.FourPlayerOnly));
         Assert.Equal(16, Total(CardType.Advantage));
         Assert.Equal(30, Total(CardType.EpicTale));
     }

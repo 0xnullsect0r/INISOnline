@@ -36,5 +36,21 @@ public sealed class ClashState
     /// <summary>Set once the Festival's "initiator loses a clan" has been applied.</summary>
     public bool FestivalApplied { get; set; }
 
+    /// <summary>Lug's Spear: no Triskel cards for the rest of this clash.</summary>
+    public bool NoTriskels { get; set; }
+
+    /// <summary>Iron Mine was used with the pending Attack (lose a clan AND discard an Action card).</summary>
+    public bool PendingAttackIronMine { get; set; }
+
+    /// <summary>Dagda's Cauldron: the clan colour whose removed clans are being kept, and how many.</summary>
+    public ClanColor? CauldronColor { get; set; }
+    public int CauldronCount { get; set; }
+
+    /// <summary>Maneuvers made so far in the Resolution step (0 = the first is still to come).</summary>
+    public int ManeuversMade { get; set; }
+
+    /// <summary>Highlands / Warlord: the player who must make the next maneuver, overriding turn order once.</summary>
+    public string? NextManeuverPlayerId { get; set; }
+
     public int ShelteredTotal => Sheltered.Values.Sum();
 }

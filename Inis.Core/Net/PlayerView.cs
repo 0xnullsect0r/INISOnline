@@ -59,8 +59,23 @@ public static class PlayerView
     /// The version of an engine event a recipient may see: which Epic Tale was drawn is known
     /// only to the drawer (everyone else learns that a tale was drawn).
     /// </summary>
-    public static GameEvent RedactEvent(GameEvent e, string? recipientId) =>
-        e.Kind == "DrewEpic" && e.PlayerId != recipientId ? e with { CardId = null } : e;
+    public static GameEvent RedactEvent(GameEvent e, string? recipientId) => e.Kind switch
+    {
+        // Private to the player who drew / took / set aside / saw the card.
+        "DrewEpic" or "TookEpic" or "TookSetAside" or "SetAside" or "TookBack"
+            when e.PlayerId != recipientId => e with { CardId = null },
+        // A look at someone's hand (Scouts & Spies, Moor): only the viewer learns what was there.
+        "Revealed" when e.PlayerId != recipientId => e with { Detail = OnlyWho(e.Detail) },
+        // Cards changing hands: the two players involved know which card it was.
+        "CardTaken" or "CardGiven" when e.PlayerId != recipientId && e.Detail != recipientId => e with { CardId = null },
+        // Action cards lost to the Mountains or an Attack go face down.
+        "DiscardedToMountains" or "DiscardedToAttack" when e.PlayerId != recipientId => e with { CardId = null },
+        _ => e,
+    };
+
+    /// <summary>"playerId|cards" → "playerId|" (keeps whose hand was looked at, drops the cards).</summary>
+    private static string? OnlyWho(string? detail) =>
+        detail is null ? null : detail.Split('|')[0] + "|";
 
     private static void Mask(List<string> cards)
     {

@@ -25,6 +25,17 @@ public enum CardType
 }
 
 /// <summary>The three paths to victory. Threshold is 6 (deeds count as wild +1).</summary>
+/// <summary>When a card may be played (see docs/rules.md, "Cards &amp; timing").</summary>
+public enum CardTiming
+{
+    /// <summary>Played as your Season-phase turn.</summary>
+    Season,
+    /// <summary>Played only when its trigger happens (reactions, maneuvers).</summary>
+    Triskel,
+    /// <summary>Has both a Season half and a Triskel half.</summary>
+    Both,
+}
+
 public enum VictoryCondition
 {
     /// <summary>Chieftain in territories together holding at least 6 of opponents' clans.</summary>
@@ -95,6 +106,8 @@ public enum PendingKind
     ClashManeuver,
     /// <summary>An attacked player chooses how to absorb an Attack.</summary>
     AttackResponse,
+    /// <summary>An optional Triskel window: play one of the offered cards or decline (Pass).</summary>
+    Reaction,
     /// <summary>The game has ended.</summary>
     GameOver,
 }

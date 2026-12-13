@@ -49,5 +49,11 @@ public sealed record CardDefinition
     /// </summary>
     public bool Verified { get; init; }
 
+    /// <summary>Season, Triskel or both halves (drives where the card is offered).</summary>
+    public CardTiming Timing { get; init; } = CardTiming.Season;
+
+    public bool HasSeasonHalf => Timing != CardTiming.Triskel;
+    public bool HasTriskelHalf => Timing != CardTiming.Season;
+
     public string ResolvedEffectId => EffectId ?? Id;
 }

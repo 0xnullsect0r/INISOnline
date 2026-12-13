@@ -52,7 +52,7 @@ public sealed class LanHostGame : IGameSource
         _view is not null && _view.Territories.TryGetValue(instanceId, out var t)
             ? _data.Territory(t.DefinitionId).Name : instanceId;
 
-    public string Describe(Move move) => MoveText.Describe(move, SeatName, _data);
+    public string Describe(Move move) => MoveText.Describe(move, SeatName, _data, Pending?.Kind);
 
     public void Submit(Move move) => _host.HostApply(move);
 

@@ -14,7 +14,7 @@ namespace Inis.Core.Rules;
 /// there is a single rules implementation. See docs/rules.md for the modeled rules and the
 /// (documented) simplifications around Triskel reactive timing.
 /// </summary>
-public sealed class GameEngine
+public sealed partial class GameEngine
 {
     public GameState State { get; }
     public GameData Data { get; }
@@ -91,7 +91,7 @@ public sealed class GameEngine
         }
 
         // Brenn chooses the Capital (deterministically the first placed tile) + a Sanctuary.
-        var capital = placed[0];
+        var capital = placed.FirstOrDefault(t => t.DefinitionId != "territory.swamp") ?? placed[0];
         capital.HasCapital = true;
         State.CapitalInstanceId = capital.InstanceId;
         State.CitadelsRemaining--;            // the Capital is one of the 10 Citadels
@@ -174,6 +174,8 @@ public sealed class GameEngine
 
     private void TakeAdvantageCards()
     {
+        // Advantage cards played last round come back; each chieftain takes their territory's card.
+        State.PlayedAdvantages.Clear();
         foreach (var t in State.Territories.Values)
         {
             var chief = t.Chieftain();
@@ -181,7 +183,9 @@ public sealed class GameEngine
             var def = Data.Territory(t.DefinitionId);
             if (def.AdvantageCardId is not { } adv) continue;
             var player = State.PlayerByColor(color);
-            if (player is not null && !player.Hand.Contains(adv)) player.Hand.Add(adv);
+            if (player is null || player.Hand.Contains(adv)) continue;
+            foreach (var other in State.Players) other.Hand.Remove(adv);
+            player.Hand.Add(adv);
         }
     }
 
@@ -208,6 +212,12 @@ public sealed class GameEngine
             if (!IncludeAction(c, n, seasons, replacedBaseIds)) continue;
             for (var i = 0; i < c.Count * copies; i++) deck.Add(c.Id);
         }
+        // Seasons of Inis with five players: only two of the expansion's four new Action cards are
+        // modelled, so top the deck up with extra copies of base cards until every hand can be dealt.
+        var perHandNeeded = (n == 2 ? 3 : 4) * n * (n == 2 ? 2 : 1) + 1;
+        var baseCards = Data.Cards.Where(c => c.Type == CardType.Action && c.Expansion is null && !c.FourPlayerOnly)
+            .Select(c => c.Id).ToList();
+        for (var i = 0; deck.Count < perHandNeeded && baseCards.Count > 0; i++) deck.Add(baseCards[i % baseCards.Count]);
         _rng.Shuffle(deck);
         State.SetAsideActionCard = deck[0];
         deck.RemoveAt(0);
@@ -350,7 +360,13 @@ public sealed class GameEngine
         // Draft complete: drafted action cards go into hands; begin the Season.
         for (var i = 0; i < n; i++) State.Players[i].Hand.AddRange(d.Accumulated[i]);
         State.Draft = null;
-        BeginSeason();
+        // Cathbad's Word may swap a card with the set-aside one before the Season starts.
+        State.Reaction = new ReactionWindow
+        {
+            Trigger = ReactionTrigger.DraftEnd,
+            Queue = TurnOrderFrom(State.BrennIndex).Select(i => State.Players[i].PlayerId).ToList(),
+        };
+        ContinueReaction();
     }
 
     private PendingDecision DraftPending(int seat)
@@ -366,7 +382,7 @@ public sealed class GameEngine
         State.BrennHasOpened = false;
         State.CurrentPlayerIndex = State.BrennIndex;
         foreach (var p in State.Players) p.HasPassed = false;
-        State.Pending = new PendingDecision { Kind = PendingKind.SeasonTurn, PlayerId = State.Brenn.PlayerId };
+        StartTurn();
     }
 
     private void AdvanceSeasonTurn()
@@ -377,7 +393,7 @@ public sealed class GameEngine
             return;
         }
         State.CurrentPlayerIndex = NextSeat(State.CurrentPlayerIndex);
-        State.Pending = new PendingDecision { Kind = PendingKind.SeasonTurn, PlayerId = State.CurrentPlayer.PlayerId };
+        StartTurn();
     }
 
     private void EndSeason()
@@ -436,6 +452,10 @@ public sealed class GameEngine
                 RequireActor(actor, pending);
                 ApplyAttackResponse(move);
                 break;
+            case PendingKind.Reaction:
+                RequireActor(actor, pending);
+                ApplyReaction(move);
+                break;
             default:
                 throw new InvalidOperationException($"Cannot act during {pending.Kind}.");
         }
@@ -453,7 +473,7 @@ public sealed class GameEngine
                 player.HasPassed = true;
                 State.ConsecutivePasses++;
                 Emit("Pass", player.PlayerId);
-                AdvanceSeasonTurn();
+                FinishTurn();
                 break;
 
             case MoveType.TakePretender:
@@ -465,7 +485,7 @@ public sealed class GameEngine
                 State.PretendersRemaining--;
                 State.ConsecutivePasses = 0;
                 Emit("TakePretender", player.PlayerId);
-                AdvanceSeasonTurn();
+                FinishTurn();
                 break;
 
             case MoveType.PlayCard:
@@ -483,46 +503,9 @@ public sealed class GameEngine
         }
     }
 
-    private void PlayCard(PlayerState player, Move move)
-    {
-        var cid = move.CardId ?? throw new InvalidOperationException("PlayCard needs a card id.");
-        Require(player.Hand.Contains(cid), "Card not in hand.");
-        var def = Data.Card(cid);
-
-        State.ConsecutivePasses = 0;
-        State.BrennHasOpened = true;
-        player.Hand.Remove(cid);
-        Emit("CardPlayed", player.PlayerId, cid);
-
-        // Resolve the effect (one handler per card; unmodeled cards are a legal no-op).
-        EffectRegistry.Resolve(this, player, def, move);
-
-        // Discard by type (unless an effect kept it, e.g. a retained Epic Tale).
-        if (def.Type == CardType.Action) State.ActionDiscard.Add(cid);
-        else if (def.Type == CardType.EpicTale) State.EpicDiscard.Add(cid);
-        // Advantage cards are set aside face-up; not tracked individually here.
-
-        if (State.ActiveClash is not null) return; // clash drives its own prompts
-        AdvanceSeasonTurn();
-    }
-
     // ------------------------------------------------------- effect mutators
     // These are the verbs that card handlers call. They are deliberately small and
     // side-effect-explicit so behaviour is easy to test and reason about.
-
-    public void DrawEpic(PlayerState player)
-    {
-        if (State.EpicDeck.Count == 0)
-        {
-            if (State.EpicDiscard.Count == 0) return;
-            State.EpicDeck.AddRange(State.EpicDiscard);
-            State.EpicDiscard.Clear();
-            _rng.Shuffle(State.EpicDeck);
-        }
-        var card = State.EpicDeck.TakeFirst();
-        player.Hand.Add(card);
-        Emit("DrewEpic", player.PlayerId, card);
-    }
 
     public void GainDeed(PlayerState player)
     {
@@ -546,13 +529,24 @@ public sealed class GameEngine
         if (territory.ClansOf(color) <= 0) return;
         territory.AddClans(color, -1);
         var owner = State.PlayerByColor(color);
+        if (State.ActiveClash is { } clash && clash.TerritoryId == territory.InstanceId && clash.CauldronColor == color)
+        {
+            // Dagda's Cauldron keeps it until the clash ends.
+            clash.CauldronCount++;
+            if (clash.Sheltered.GetValueOrDefault(color) > territory.ClansOf(color)) clash.Sheltered[color] = territory.ClansOf(color);
+            Emit("ClanRemoved", owner?.PlayerId, TerritoryId: territory.InstanceId, Detail: "cauldron");
+            return;
+        }
         if (owner is not null) owner.ClanReserve++;
+        // A sheltered clan count can never exceed the clans actually there.
+        if (State.ActiveClash is { } c && c.TerritoryId == territory.InstanceId && c.Sheltered.GetValueOrDefault(color) > territory.ClansOf(color))
+            c.Sheltered[color] = territory.ClansOf(color);
         Emit("ClanRemoved", owner?.PlayerId, TerritoryId: territory.InstanceId);
     }
 
     public void BuildCitadel(TerritoryState territory)
     {
-        if (State.CitadelsRemaining <= 0) return;
+        if (State.CitadelsRemaining <= 0 || territory.DefinitionId == "territory.swamp") return;
         territory.Citadels++;
         State.CitadelsRemaining--;
         Emit("BuildingPlaced", TerritoryId: territory.InstanceId, Detail: "Citadel");
@@ -567,14 +561,15 @@ public sealed class GameEngine
     }
 
     /// <summary>Moves clans between territories; starts a clash if opponents are present at the destination.</summary>
-    public void MoveClans(PlayerState player, TerritoryState from, TerritoryState to, int amount)
+    public void MoveClans(PlayerState player, TerritoryState from, TerritoryState to, int amount, bool startClash = true)
     {
         amount = Math.Min(amount, from.ClansOf(player.Color));
-        if (amount <= 0) return;
+        if (amount <= 0 || from == to) return;
         from.AddClans(player.Color, -amount);
         to.AddClans(player.Color, amount);
         Emit("ClansMoved", player.PlayerId, TerritoryId: to.InstanceId, Detail: amount.ToString());
-        if (to.Clans.Any(kv => kv.Key != player.Color && kv.Value > 0))
+        MountainsToll(player, to, amount);
+        if (startClash && to.IsPresent(player.Color) && to.Clans.Any(kv => kv.Key != player.Color && kv.Value > 0))
             StartClash(to.InstanceId, player.PlayerId);
     }
 
@@ -671,7 +666,13 @@ public sealed class GameEngine
         clash.InResolution = true;
         clash.Cursor = 0;
         clash.AgreedToEnd.Clear();
-        PromptNextManeuver();
+        // The Highlands advantage may choose who maneuvers first.
+        State.Reaction = new ReactionWindow
+        {
+            Trigger = ReactionTrigger.ResolutionStart,
+            Queue = TurnOrderFrom(State.Players.FindIndex(p => p.PlayerId == clash.InstigatorId)).Select(i => State.Players[i].PlayerId).ToList(),
+        };
+        ContinueReaction();
     }
 
     private int Exposed(ClashState clash, ClanColor color)
@@ -686,6 +687,19 @@ public sealed class GameEngine
         // End the clash if no exposed clans remain at all.
         var anyExposed = State.Players.Any(p => Exposed(clash, p.Color) > 0);
         if (!anyExposed) { EndClash(); return; }
+
+        // Highlands / Warlord / own Triskels: a chosen player makes the next maneuver.
+        if (clash.NextManeuverPlayerId is { } forced)
+        {
+            clash.NextManeuverPlayerId = null;
+            var fp = State.PlayerById(forced);
+            if (fp is not null && Exposed(clash, fp.Color) > 0)
+            {
+                clash.Cursor = Math.Max(0, clash.Order.IndexOf(forced));
+                State.Pending = new PendingDecision { Kind = PendingKind.ClashManeuver, PlayerId = forced };
+                return;
+            }
+        }
 
         // Find the next player (in order, cycling) who has exposed clans.
         for (var step = 0; step < clash.Order.Count; step++)
@@ -721,23 +735,12 @@ public sealed class GameEngine
                 break;
 
             case MoveType.Attack:
-            {
-                var target = State.PlayerById(move.TargetPlayerId ?? "");
-                Require(target is not null && Exposed(clash, target.Color) > 0, "Invalid Attack target.");
-                clash.AgreedToEnd.Clear();
-                clash.PendingAttackerId = player.PlayerId;
-                clash.PendingTargetId = target!.PlayerId;
-                Emit("Attack", player.PlayerId, TerritoryId: territory.InstanceId, Detail: target.PlayerId);
-                // The attacked player must choose how to absorb it.
-                if (HasPlayableActionCard(target))
-                    State.Pending = new PendingDecision { Kind = PendingKind.AttackResponse, PlayerId = target.PlayerId };
-                else
-                {
-                    RemoveClan(territory, target.Color);
-                    AfterManeuver();
-                }
+                DeclareAttack(player, move);
                 break;
-            }
+
+            case MoveType.PlayCard:
+                ApplyClashTriskel(player, move);
+                break;
 
             case MoveType.Withdraw:
             {
@@ -748,7 +751,11 @@ public sealed class GameEngine
                 amount = Math.Min(amount, Exposed(clash, player.Color));
                 territory.AddClans(player.Color, -amount);
                 to.AddClans(player.Color, amount);
+                if (clash.Sheltered.GetValueOrDefault(player.Color) > territory.ClansOf(player.Color))
+                    clash.Sheltered[player.Color] = territory.ClansOf(player.Color);
                 Emit("Withdraw", player.PlayerId, TerritoryId: to.InstanceId, Detail: amount.ToString());
+                MountainsToll(player, to, amount);
+                clash.ManeuversMade++;
                 AfterManeuver();
                 break;
             }
@@ -756,29 +763,6 @@ public sealed class GameEngine
             default:
                 throw new InvalidOperationException($"Illegal maneuver: {move.Type}.");
         }
-    }
-
-    private void ApplyAttackResponse(Move move)
-    {
-        var clash = State.ActiveClash!;
-        var territory = State.Territories[clash.TerritoryId];
-        var target = State.PlayerById(clash.PendingTargetId!)!;
-
-        if (move.Type == MoveType.AttackDiscardCard)
-        {
-            var card = move.CardId ?? FirstActionCard(target);
-            Require(card is not null && target.Hand.Contains(card), "No Action card to discard.");
-            target.Hand.Remove(card!);
-            State.ActionDiscard.Add(card!);
-            Emit("DiscardedToAttack", target.PlayerId, card);
-        }
-        else // AttackRemoveClan (or default)
-        {
-            RemoveClan(territory, target.Color);
-        }
-        clash.PendingAttackerId = null;
-        clash.PendingTargetId = null;
-        AfterManeuver();
     }
 
     private void AfterManeuver()
@@ -791,6 +775,15 @@ public sealed class GameEngine
     private void EndClash()
     {
         var clash = State.ActiveClash!;
+        if (clash.CauldronColor is { } cc && clash.CauldronCount > 0)
+        {
+            // Dagda's Cauldron: up to three kept clans return to the territory, the rest to their owner.
+            var owner = State.PlayerByColor(cc);
+            var back = Math.Min(3, clash.CauldronCount);
+            State.Territories[clash.TerritoryId].AddClans(cc, back);
+            if (owner is not null) owner.ClanReserve += clash.CauldronCount - back;
+            Emit("ClansPlaced", owner?.PlayerId, TerritoryId: clash.TerritoryId, Detail: back.ToString());
+        }
         Emit("ClashEnded", TerritoryId: clash.TerritoryId);
         State.ActiveClash = null;
 
@@ -808,7 +801,7 @@ public sealed class GameEngine
         }
 
         State.Phase = GamePhase.Season;
-        AdvanceSeasonTurn();
+        FinishTurn();
     }
 
     // ---------------------------------------------------------- legal moves
@@ -829,7 +822,8 @@ public sealed class GameEngine
 
             case PendingKind.SeasonTurn:
                 foreach (var c in player.Hand.Distinct())
-                    list.Add(new Move { Type = MoveType.PlayCard, PlayerId = player.PlayerId, CardId = c });
+                    if (CanPlayAsSeason(player, c) || CanPlayFreeLook(player, c))
+                        list.Add(new Move { Type = MoveType.PlayCard, PlayerId = player.PlayerId, CardId = c });
                 if (!(player == State.Brenn && !State.BrennHasOpened))
                 {
                     list.Add(Move.Pass(player.PlayerId));
@@ -846,17 +840,35 @@ public sealed class GameEngine
             case PendingKind.ClashManeuver:
                 var clash = State.ActiveClash!;
                 var territory = State.Territories[clash.TerritoryId];
+                var ironMine = clash.NoTriskels ? null : HeldCard(player, "advantage.iron_mine");
                 foreach (var opp in State.Players.Where(p => p != player && Exposed(clash, p.Color) > 0))
+                {
                     list.Add(new Move { Type = MoveType.Attack, PlayerId = player.PlayerId, TargetPlayerId = opp.PlayerId });
+                    if (ironMine is not null)
+                        list.Add(new Move { Type = MoveType.Attack, PlayerId = player.PlayerId, TargetPlayerId = opp.PlayerId, CardId = ironMine });
+                }
+                foreach (var c in ManeuverTriskels(player, clash))
+                    list.Add(new Move { Type = MoveType.PlayCard, PlayerId = player.PlayerId, CardId = c });
                 if (AdjacentChieftainTerritories(player, territory).Count > 0)
                     list.Add(new Move { Type = MoveType.Withdraw, PlayerId = player.PlayerId });
                 list.Add(new Move { Type = MoveType.EndClash, PlayerId = player.PlayerId });
                 break;
 
             case PendingKind.AttackResponse:
+            {
+                var c2 = State.ActiveClash!;
                 list.Add(new Move { Type = MoveType.AttackRemoveClan, PlayerId = player.PlayerId });
-                if (HasPlayableActionCard(player))
+                if (!c2.PendingAttackIronMine && HasPlayableActionCard(player))
                     list.Add(new Move { Type = MoveType.AttackDiscardCard, PlayerId = player.PlayerId });
+                foreach (var c in DefenceTriskels(player, c2))
+                    list.Add(new Move { Type = MoveType.PlayCard, PlayerId = player.PlayerId, CardId = c });
+                break;
+            }
+
+            case PendingKind.Reaction:
+                foreach (var c in ReactionCards(player))
+                    list.Add(new Move { Type = MoveType.PlayCard, PlayerId = player.PlayerId, CardId = c });
+                list.Add(Move.Pass(player.PlayerId));
                 break;
         }
         return list;

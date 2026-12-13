@@ -72,7 +72,7 @@ public abstract class WsGameSourceBase : IGameSource
         CurrentState is not null && CurrentState.Territories.TryGetValue(instanceId, out var t)
             ? Data.Territory(t.DefinitionId).Name : instanceId;
 
-    public string Describe(Move move) => MoveText.Describe(move, SeatName, Data);
+    public string Describe(Move move) => MoveText.Describe(move, SeatName, Data, Pending?.Kind);
 
     public void Submit(Move move)
     {

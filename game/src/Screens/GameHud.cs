@@ -360,8 +360,27 @@ public partial class GameHud : Screen
                  + (d.Round > 0 && kept == 0 ? "Cards you kept last round are back in this pile, so you can swap them. " : "")
                  + "The rest pass to the next player.";
         }
+        if (_source.Pending is { Kind: PendingKind.Reaction } && s.Reaction is { } w)
+        {
+            var who = w.SubjectPlayerId is { } sp ? _source.SeatName(sp) : "";
+            var what = CardName(w.SubjectCardId ?? "");
+            return w.Trigger switch
+            {
+                ReactionTrigger.CounterPlay => $"{who} is playing {what}. Cancel it with a Triskel card?",
+                ReactionTrigger.TurnEnd when w.SubjectPlayerId == _source.Pending.PlayerId => "your turn is ending: play a Triskel card now, or don't.",
+                ReactionTrigger.TurnEnd => $"{who}'s turn is ending: play a Triskel card now, or don't.",
+                ReactionTrigger.AfterAttack => "after your Attack: play a Triskel card now, or don't.",
+                ReactionTrigger.ResolutionStart => "the clash in the Highlands is starting: take the first maneuver?",
+                ReactionTrigger.DraftEnd => "swap one of your Action cards for the set-aside one?",
+                _ => "play a Triskel card now, or don't.",
+            };
+        }
+        if (_source.Pending is { Kind: PendingKind.AttackResponse })
+            return "you are attacked: lose a clan, discard an Action card, or answer with a card.";
+        if (_source.Pending is { Kind: PendingKind.ClashManeuver })
+            return "your maneuver: Attack, Withdraw, offer to end the clash, or play a Triskel card.";
         if (_selectedTerritory is null && moves.Any(m => m.Type == MoveType.PlayCard))
-            return "play a card or pass. Tap a territory on the board first to choose where it acts; otherwise the game picks.";
+            return "play a card or pass. Tap a territory on the board first to choose where it acts; otherwise the game picks the best spot.";
         return null;
     }
 
