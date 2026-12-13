@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import type { ClanColor, GameState, TerritoryDef, TerritoryState } from "../game/types";
 import { FALLBACK_ART, TERRITORY_ART } from "../art/territories";
+import { usePanZoom } from "./usePanZoom";
 import "./board.css";
 
 const R = 100;                         // hex radius in SVG units
@@ -27,9 +28,12 @@ export interface BoardProps {
   /** Territory with an ongoing clash. */
   clashAt?: string | null;
   onPick?: (instanceId: string) => void;
+  /** Allow pinch/wheel zoom and drag-pan (the game table). */
+  zoomable?: boolean;
 }
 
-export function Board({ state, defs, selectable, selected, clashAt, onPick }: BoardProps) {
+export function Board({ state, defs, selectable, selected, clashAt, onPick, zoomable }: BoardProps) {
+  const pz = usePanZoom();
   const tiles = useMemo(() => {
     const ids = Object.keys(state.Territories).sort();
     return ids.map((id, i) => ({ t: state.Territories[id], c: centre(state.Territories[id], i, ids.length) }));
@@ -40,13 +44,17 @@ export function Board({ state, defs, selectable, selected, clashAt, onPick }: Bo
     const pad = R * 1.25;
     const minX = Math.min(...xs) - pad, maxX = Math.max(...xs) + pad;
     const minY = Math.min(...ys) - pad, maxY = Math.max(...ys) + pad;
-    return `${minX} ${minY} ${maxX - minX} ${maxY - minY}`;
+    return { minX, minY, w: maxX - minX, h: maxY - minY };
   }, [tiles]);
+  const { k, x, y } = zoomable ? pz.t : { k: 1, x: 0, y: 0 };
+  const cx = view.minX + view.w / 2, cy = view.minY + view.h / 2;
+  const transform = `translate(${cx + x * view.w} ${cy + y * view.h}) scale(${k}) translate(${-cx} ${-cy})`;
 
   const anySelectable = !!selectable && selectable.size > 0;
 
   return (
-    <svg className="board" viewBox={view} preserveAspectRatio="xMidYMid meet" role="img" aria-label="The island">
+    <svg className="board" viewBox={`${view.minX} ${view.minY} ${view.w} ${view.h}`} preserveAspectRatio="xMidYMid meet"
+      role="img" aria-label="The island" {...(zoomable ? pz.handlers : {})}>
       <defs>
         <clipPath id="hex"><polygon points={HEX} /></clipPath>
         <pattern id="waves" width="120" height="60" patternUnits="userSpaceOnUse" className="sea-waves">
@@ -66,6 +74,7 @@ export function Board({ state, defs, selectable, selected, clashAt, onPick }: Bo
       <rect x="-5000" y="-5000" width="10000" height="10000" fill="url(#seaLight)" />
       <rect x="-5000" y="-5000" width="10000" height="10000" fill="url(#waves)" />
 
+      <g transform={transform}>
       {/* shallows: a soft halo of lighter water hugging the coast */}
       <g className="shallows">
         {tiles.map(({ t, c }) => (
@@ -103,6 +112,7 @@ export function Board({ state, defs, selectable, selected, clashAt, onPick }: Bo
           </g>
         );
       })}
+      </g>
     </svg>
   );
 }

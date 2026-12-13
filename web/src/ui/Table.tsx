@@ -76,6 +76,7 @@ export function Table({ game, cat, onExit }: { game: GameView; cat: Catalogue; o
           defs={tdefs}
           selectable={territoryTargets}
           clashAt={state.ActiveClash?.TerritoryId}
+          zoomable
           onPick={(id) => pickMove && play(pickMove, id)}
         />
         {state.ActiveClash && <ClashTray state={state} names={names} />}
