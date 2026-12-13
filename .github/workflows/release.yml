@@ -1,8 +1,8 @@
 name: Release
 
-# Tag-driven release: pushing vX.Y.Z builds every client (Linux tarball + Flatpak, Windows
-# MSI + zip, macOS DMG from the Godot client until the desktop moves to the web client; Android
-# APK + AAB and iOS from the web client in web/ via Capacitor), the server image, and publishes
+# Tag-driven release: pushing vX.Y.Z builds every client (Linux AppImage tarball + deb, Windows
+# MSI + zip, macOS DMG via Tauri; Android APK + AAB and iOS via Capacitor; all from the web client
+# in web/), the server image, and publishes
 # a GitHub Release with SHA256SUMS. The AAB then goes to Google Play (track from the
 # PLAY_TRACK variable, default "internal"). A tag with a suffix (v1.2.0-rc.1) publishes a
 # pre-release and skips Play. ci.yml remains the per-push build/test gate.
@@ -34,7 +34,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  GODOT_VERSION: 4.4.1
   DOTNET_VERSION: "10.0.x"
   TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
 
@@ -71,79 +70,62 @@ jobs:
           push "$IMAGE:$TAG"
           if [[ "$TAG" != *-* ]]; then docker tag "$IMAGE:$TAG" "$IMAGE:latest"; push "$IMAGE:latest"; fi
 
-  # ---------------------------------------------------------------- Linux
+  # ---------------------------------------------------------------- Desktop (Tauri)
+  # The web client in a native window: Linux (AppImage in a tar.gz + .deb), Windows (MSI + portable
+  # zip), macOS (DMG, Developer ID signed + notarized). File names match the site's download page.
   linux:
-    name: Linux (tar.gz + Flatpak)
-    runs-on: ubuntu-latest
+    name: Linux (tar.gz + deb)
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
-      - uses: chickensoft-games/setup-godot@v2
-        with: { version: "${{ env.GODOT_VERSION }}", use-dotnet: true, include-templates: true }
-      - name: Tools
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+      - name: System libraries
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Build
+        working-directory: web
         run: |
-          sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder librsvg2-bin
-          sudo flatpak remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-          sudo flatpak install --system -y --noninteractive flathub org.freedesktop.Platform//24.08 org.freedesktop.Sdk//24.08
-      - name: Export
-        run: |
-          V=${TAG#v}; python3 tools/set-version.py "$V"
-          dotnet build game/INISOnline.sln -c ExportRelease
-          S=packaging/linux/export-staging; mkdir -p "$S" dist
-          godot --headless --path game --export-release "Linux" "$GITHUB_WORKSPACE/$S/INISOnline.x86_64"
-          test -s "$S/INISOnline.x86_64"
-          cp packaging/linux/INISOnline.sh packaging/linux/com.aricummings.INISOnline.desktop packaging/linux/com.aricummings.INISOnline.metainfo.xml "$S/"
-          rsvg-convert -w 256 -h 256 game/icon.svg -o "$S/icon.png"
-          # Portable tarball (no Flatpak needed).
+          V=${TAG#v}; P=${V%%-*}
+          bun install --frozen-lockfile
+          bun run build
+          bun x tauri build --bundles appimage,deb --config "{\"version\":\"$P\"}"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
           T=INISOnline-$V-linux-x86_64; mkdir -p "/tmp/$T"
-          cp -a "$S"/INISOnline.x86_64 "$S"/data_INISOnline_* "$S/icon.png" "/tmp/$T/" 2>/dev/null || cp -a "$S"/INISOnline.x86_64 "/tmp/$T/"
-          tar -C /tmp -czf "dist/$T.tar.gz" "$T"
-      - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
-        with:
-          bundle: INISOnline.flatpak
-          manifest-path: packaging/linux/com.aricummings.INISOnline.yml
-          cache-key: flatpak-builder-${{ github.sha }}
-          upload-artifact: false
-      - run: mv INISOnline.flatpak "dist/INISOnline-${TAG#v}-linux.flatpak"
+          cp src-tauri/target/release/bundle/appimage/*.AppImage "/tmp/$T/INISOnline.AppImage"
+          chmod +x "/tmp/$T/INISOnline.AppImage"
+          tar -C /tmp -czf "$GITHUB_WORKSPACE/dist/$T.tar.gz" "$T"
+          cp src-tauri/target/release/bundle/deb/*.deb "$GITHUB_WORKSPACE/dist/INISOnline-$V-linux-amd64.deb"
       - uses: actions/upload-artifact@v4
         with: { name: linux, path: dist/* }
 
-  # ---------------------------------------------------------------- Windows
   windows:
     name: Windows (MSI + zip)
     runs-on: windows-latest
+    defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
-      - uses: chickensoft-games/setup-godot@v2
-        with: { version: "${{ env.GODOT_VERSION }}", use-dotnet: true, include-templates: true }
-      - name: Export
-        shell: bash
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build
+        working-directory: web
         run: |
-          V=${TAG#v}; python tools/set-version.py "$V"
-          dotnet build game/INISOnline.sln -c ExportRelease
-          mkdir -p publish dist
-          godot --headless --path game --export-release "Windows Desktop" "$GITHUB_WORKSPACE/publish/INISOnline.exe"
-          test -s publish/INISOnline.exe
-          ls -la publish
-          (cd publish && 7z a -tzip "../dist/INISOnline-$V-windows-x64.zip" . >/dev/null)
-      - name: MSI
-        shell: bash
-        run: |
-          V=${TAG#v}
-          dotnet tool install --global wix --version 5.0.2
-          # ExportDir must be absolute: a relative one resolves against the .wxs folder, which
-          # harvested nothing and shipped an empty 36 KB MSI up to v1.0.10.
-          wix build packaging/windows/INISOnline.wxs -arch x64 -d "ExportDir=$GITHUB_WORKSPACE\\publish" -o "dist/INISOnline-$V-windows-x64.msi"
-          SIZE=$(stat -c %s "dist/INISOnline-$V-windows-x64.msi"); echo "MSI size $SIZE"
-          [ "$SIZE" -gt 10000000 ] || { echo "::error::MSI is only $SIZE bytes: the export was not harvested"; exit 1; }
+          V=${TAG#v}; P=${V%%-*}
+          bun install --frozen-lockfile
+          bun run build
+          bun x tauri build --bundles msi --config "{\"version\":\"$P\"}"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp src-tauri/target/release/bundle/msi/*.msi "$GITHUB_WORKSPACE/dist/INISOnline-$V-windows-x64.msi"
+          Z=INISOnline-$V-windows-x64; mkdir -p "/tmp/$Z"
+          cp src-tauri/target/release/inis-online.exe "/tmp/$Z/INIS Online.exe"
+          (cd /tmp && 7z a -tzip "$GITHUB_WORKSPACE/dist/$Z.zip" "$Z" >/dev/null)
+          ls -la "$GITHUB_WORKSPACE/dist"
       - uses: actions/upload-artifact@v4
         with: { name: windows, path: dist/* }
 
-  # ---------------------------------------------------------------- macOS
   macos:
     name: macOS (DMG)
     runs-on: macos-latest
@@ -151,76 +133,30 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: "${{ env.DOTNET_VERSION }}" }
-      - uses: chickensoft-games/setup-godot@v2
-        with: { version: "${{ env.GODOT_VERSION }}", use-dotnet: true, include-templates: true }
-      - name: Signing identity (Developer ID)
-        id: sign
+      - uses: oven-sh/setup-bun@v2
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: "aarch64-apple-darwin,x86_64-apple-darwin" }
+      - name: Build, sign, notarize
+        working-directory: web
         env:
-          APPLE_CERT_P12: ${{ secrets.APPLE_CERT_P12 }}
-          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
-        run: |
-          if [ -z "$APPLE_CERT_P12" ]; then echo "::warning::No APPLE_CERT_P12: unsigned DMG"; echo "identity=" >> "$GITHUB_OUTPUT"; exit 0; fi
-          KC=$RUNNER_TEMP/app-signing.keychain-db; KP=$(openssl rand -hex 16)
-          echo "$APPLE_CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
-          security create-keychain -p "$KP" "$KC"; security set-keychain-settings -lut 21600 "$KC"
-          security unlock-keychain -p "$KP" "$KC"
-          security import "$RUNNER_TEMP/cert.p12" -P "$APPLE_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
-          security set-key-partition-list -S apple-tool:,apple: -k "$KP" "$KC"
-          security list-keychains -d user -s "$KC" login.keychain
-          ID=$(security find-identity -v -p codesigning "$KC" | awk -F'"' '/Developer ID Application/ {print $2; exit}')
-          [ -n "$ID" ] || { echo "::error::no Developer ID Application identity in APPLE_CERT_P12"; exit 1; }
-          echo "identity=$ID" >> "$GITHUB_OUTPUT"
-      - name: Export
-        env:
-          IDENTITY: ${{ steps.sign.outputs.identity }}
-        run: |
-          V=${TAG#v}; python3 tools/set-version.py "$V"
-          if [ -n "$IDENTITY" ]; then
-            /usr/bin/sed -i '' "s|codesign/identity=\"\"|codesign/identity=\"$IDENTITY\"|" game/export_presets.cfg
-          else
-            /usr/bin/sed -i '' 's|^codesign/codesign=1|codesign/codesign=0|' game/export_presets.cfg
-          fi
-          dotnet build game/INISOnline.sln -c ExportRelease
-          mkdir -p build
-          godot --headless --path game --export-release "macOS" "$GITHUB_WORKSPACE/build/INISOnline.dmg"
-          test -s build/INISOnline.dmg
-      - name: Deep-sign, notarize, staple
-        if: ${{ steps.sign.outputs.identity != '' }}
-        env:
-          IDENTITY: ${{ steps.sign.outputs.identity }}
+          # Tauri signs with the Developer ID cert and notarizes when these are set.
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERT_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          # Godot signs the outer .app but not the nested .NET dylibs; notarization rejects
-          # those. Unpack, sign every Mach-O deepest-first, re-sign the bundle, repack.
-          DMG=$GITHUB_WORKSPACE/build/INISOnline.dmg; W=$RUNNER_TEMP/rs; mkdir -p "$W/m"
-          hdiutil convert "$DMG" -format UDRW -o "$W/rw.dmg"
-          hdiutil attach "$W/rw.dmg" -mountpoint "$W/m" -nobrowse -noverify -noautoopen
-          APP=$(ls "$W/m" | grep '\.app$' | head -1); cp -a "$W/m/$APP" "$W/"; hdiutil detach "$W/m" -force
-          find "$W/$APP" -type f -print0 | while IFS= read -r -d '' f; do
-              file "$f" | grep -q Mach-O && printf '%s\t%s\n' "$(printf '%s' "$f" | tr -cd / | wc -c | tr -d ' ')" "$f"
-            done | sort -rn | awk '{ i=index($0, "\t"); print substr($0, i+1) }' | while IFS= read -r f; do
-              codesign --force --timestamp --options=runtime --sign "$IDENTITY" "$f"
-            done
-          codesign --force --deep --timestamp --options=runtime --sign "$IDENTITY" "$W/$APP"
-          codesign --verify --deep --strict "$W/$APP"
-          rm -f "$DMG"; hdiutil create -volname "INIS Online" -srcfolder "$W/$APP" -ov -format UDZO "$DMG"
-          codesign --force --timestamp --sign "$IDENTITY" "$DMG"
-          OUT=$(xcrun notarytool submit "$DMG" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" \
-                 --team-id "$APPLE_TEAM_ID" --wait --output-format json) || true
-          echo "$OUT"
-          ID=$(echo "$OUT" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)
-          ST=$(echo "$OUT" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)
-          [ -n "$ID" ] && xcrun notarytool log "$ID" --apple-id "$APPLE_ID" --password "$APPLE_APP_PASSWORD" --team-id "$APPLE_TEAM_ID" || true
-          [ "$ST" = Accepted ] || { echo "::error::notarization status '$ST'"; exit 1; }
-          xcrun stapler staple "$DMG"
-      - name: Collect
-        run: |
-          mkdir -p dist; cp build/INISOnline.dmg "dist/INISOnline-${TAG#v}-macos.dmg"
-      - name: Clean up keychain
-        if: ${{ always() }}
-        run: security delete-keychain "$RUNNER_TEMP/app-signing.keychain-db" 2>/dev/null || true
+          V=${TAG#v}; P=${V%%-*}
+          if [ -n "$APPLE_CERTIFICATE" ]; then
+            export APPLE_SIGNING_IDENTITY="Developer ID Application"
+          else
+            echo "::warning::No APPLE_CERT_P12: unsigned DMG."; unset APPLE_CERTIFICATE APPLE_ID
+          fi
+          bun install --frozen-lockfile
+          bun run build
+          bun x tauri build --target universal-apple-darwin --bundles dmg --config "{\"version\":\"$P\"}"
+          mkdir -p "$GITHUB_WORKSPACE/dist"
+          cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg "$GITHUB_WORKSPACE/dist/INISOnline-$V-macos.dmg"
       - uses: actions/upload-artifact@v4
         with: { name: macos, path: dist/* }
 
@@ -383,7 +319,7 @@ jobs:
         run: |
           mkdir dist; find art -type f -exec mv {} dist/ \;
           V=${TAG#v}
-          for f in "INISOnline-$V-linux-x86_64.tar.gz" "INISOnline-$V-linux.flatpak" "INISOnline-$V-windows-x64.msi" \
+          for f in "INISOnline-$V-linux-x86_64.tar.gz" "INISOnline-$V-linux-amd64.deb" "INISOnline-$V-windows-x64.msi" \
                    "INISOnline-$V-windows-x64.zip" "INISOnline-$V-macos.dmg" "INISOnline-$V-android.apk" "INISOnline-$V-android.aab"; do
             [ -s "dist/$f" ] || { echo "::error::missing $f"; exit 1; }
           done
