@@ -8,6 +8,7 @@ import type { GameView } from "../game/useLocalGame";
 import type { Catalogue, CardDef, ClanColor, GameState, Move, PlayerState, TerritoryDef } from "../game/types";
 import { HIDDEN } from "../game/types";
 import { describeEvent, describeMove, makeNames, type Names } from "../game/text";
+import { claimsOf } from "../game/claims";
 import { isMuted, onMuted, play as sfx, setMuted } from "../audio/sound";
 import "./table.css";
 
@@ -50,6 +51,9 @@ export function Table({ game, cat, onExit }: { game: GameView; cat: Catalogue; o
   useEffect(() => { if (myTurn) sfx("chime", 0.5); }, [myTurn, state.Pending?.Kind]);
   useEffect(() => { if (game.error) sfx("error", 0.4); }, [game.error]);
   const [mutedNow, setMutedNow] = useState(isMuted());
+  // Hotseat: cover the hand until the next person says it's them.
+  const [revealedFor, setRevealedFor] = useState<string | null>(null);
+  const covered = !!game.hotseat && myTurn && revealedFor !== viewer;
   useEffect(() => onMuted(setMutedNow), []);
 
   const recent = game.events.slice(-3).map(({ id, e }) => ({ id, text: describeEvent(e, names) })).filter((x) => x.text);
@@ -105,6 +109,7 @@ export function Table({ game, cat, onExit }: { game: GameView; cat: Catalogue; o
           <MoveButtons legal={legal} names={names} cards={cards} pending={state.Pending?.Kind} onMove={play} />
         )}
         {game.error && <p className="error">{game.error}</p>}
+        <ClaimMeter state={state} me={me} />
       </aside>
 
       <footer className="hand" aria-label="Your hand">
@@ -120,7 +125,15 @@ export function Table({ game, cat, onExit }: { game: GameView; cat: Catalogue; o
         {me.Hand.length === 0 && <span className="empty">No cards in hand</span>}
       </footer>
 
-      {myTurn && state.Pending?.Kind === "Draft" && state.Draft && (
+      {covered && (
+        <div className="overlay pass fade-in">
+          <span className="eyebrow">Pass the device</span>
+          <h1 className="display">{names.seat(viewer)}</h1>
+          <p>It's your turn. Make sure no one else can see the screen.</p>
+          <button className="btn btn-primary" onClick={() => setRevealedFor(viewer)}>I'm {names.seat(viewer)}: show my cards</button>
+        </div>
+      )}
+      {!covered && myTurn && state.Pending?.Kind === "Draft" && state.Draft && (
         <DraftPicker state={state} me={me} legal={legal} cards={cards} onPick={(m) => submit(m)} />
       )}
       {logOpen && <LogDrawer events={game.events} names={names} onClose={() => setLogOpen(false)} />}
@@ -130,6 +143,23 @@ export function Table({ game, cat, onExit }: { game: GameView; cat: Catalogue; o
 }
 
 // ---------------------------------------------------------------- pieces
+
+function ClaimMeter({ state, me }: { state: GameState; me: PlayerState }) {
+  const c = claimsOf(state, me);
+  const rows: [string, number][] = [["Leadership", c.leadership], ["Religion", c.religion], ["Land", c.land]];
+  return (
+    <div className="claims-meter" title="Six of any one, at the start of a year with a Pretender token, can win">
+      <span className="eyebrow">Your claims to the throne{me.Deeds > 0 ? ` · ${me.Deeds} Deed${me.Deeds > 1 ? "s" : ""}` : ""}</span>
+      {rows.map(([name, v]) => (
+        <div key={name} className={`claim${v + me.Deeds >= 6 ? " met" : ""}`}>
+          <span className="label">{name}</span>
+          <span className="bar"><span style={{ width: `${Math.min(100, (v / 6) * 100)}%` }} /></span>
+          <span className="num">{v}/6</span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function handCount(s: GameState, seat: number) {
   if (!s.Draft) return s.Players[seat].Hand.length;

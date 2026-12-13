@@ -168,3 +168,14 @@
 
 .fade-in { animation: fadein .35s var(--ease) both; }
 @keyframes fadein { from { opacity: 0; } }
+
+.claims-meter { margin-top: auto; display: flex; flex-direction: column; gap: 6px; padding-top: var(--s3); border-top: 1px solid var(--line); }
+.claim { display: grid; grid-template-columns: 76px 1fr 34px; align-items: center; gap: var(--s2); font-size: var(--t-xs); color: var(--text-2); }
+.claim .bar { height: 6px; border-radius: 3px; background: var(--sea-3); overflow: hidden; }
+.claim .bar span { display: block; height: 100%; background: var(--text-3); border-radius: 3px; transition: width .4s var(--ease); }
+.claim.met { color: var(--gold-2); }
+.claim.met .bar span { background: var(--gold); }
+.claim .num { text-align: right; font-variant-numeric: tabular-nums; }
+.overlay.pass h1 { margin: 0; font-size: var(--t-3xl); color: var(--parchment); }
+.overlay.pass p { margin: 0; color: var(--text-2); }
+@media (max-height: 500px) { .claims-meter { gap: 3px; padding-top: var(--s2); } .overlay.pass h1 { font-size: var(--t-2xl); } }

@@ -12,6 +12,8 @@ export interface GameView {
   myTurn: boolean;
   events: { id: number; e: GameEvent }[];
   error: string | null;
+  /** Several people share this device (hide hands between turns). */
+  hotseat?: boolean;
   submit: (m: Move) => void;
 }
 
@@ -100,5 +102,6 @@ export function useLocalGame(spec: NewGameSpec | null): GameView | null {
     events: log.current,
     error,
     submit,
+    hotseat: humans.length > 1,
   };
 }

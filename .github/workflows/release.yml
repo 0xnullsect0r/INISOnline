@@ -324,11 +324,22 @@ jobs:
           echo "$IOS_PROVISIONING_PROFILE" | base64 -d > "$RUNNER_TEMP/app.mobileprovision"
           UUID=$(security cms -D -i "$RUNNER_TEMP/app.mobileprovision" | plutil -extract UUID raw -)
           cp "$RUNNER_TEMP/app.mobileprovision" ~/Library/MobileDevice/Provisioning\ Profiles/$UUID.mobileprovision
+          # Manual signing only on the App target: passed on the command line it would also hit
+          # Capacitor's Swift packages, which refuse provisioning profiles.
+          python3 - "$UUID" "$APPLE_TEAM_ID" <<'PY'
+          import sys
+          uuid, team = sys.argv[1:]
+          p = "App.xcodeproj/project.pbxproj"; s = open(p).read()
+          key = "PRODUCT_BUNDLE_IDENTIFIER = com.aricummings.inisonline;"
+          extra = (f'CODE_SIGN_STYLE = Manual; DEVELOPMENT_TEAM = {team}; '
+                   f'PROVISIONING_PROFILE_SPECIFIER = "{uuid}"; "CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution"; ')
+          assert s.count(key) >= 1
+          s = s.replace(key, key + " " + extra)
+          open(p, "w").write(s)
+          PY
           xcodebuild -project App.xcodeproj -scheme App -configuration Release \
             -archivePath "$RUNNER_TEMP/INIS.xcarchive" -destination 'generic/platform=iOS' archive \
-            MARKETING_VERSION="$P" CURRENT_PROJECT_VERSION="$BUILD" \
-            CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$APPLE_TEAM_ID" PROVISIONING_PROFILE_SPECIFIER="$UUID" \
-            CODE_SIGN_IDENTITY="Apple Distribution" | tail -20
+            MARKETING_VERSION="$P" CURRENT_PROJECT_VERSION="$BUILD" | tail -20
           cat > "$RUNNER_TEMP/export.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
