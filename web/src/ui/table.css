@@ -159,3 +159,6 @@
   .hand .card { transform: translateY(10px); }
   .hand .card.selected { transform: translateY(-6px); }
 }
+
+.fade-in { animation: fadein .35s var(--ease) both; }
+@keyframes fadein { from { opacity: 0; } }

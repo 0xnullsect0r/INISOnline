@@ -251,7 +251,7 @@ function DraftPicker({ state, me, legal, cards, onPick }: { state: GameState; me
   const left = keep - d.Held[seat].length;
   const kept = d.Held[seat];
   return (
-    <motion.div className="overlay draft" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+    <div className="overlay draft fade-in">
       <div className="draft-head">
         <span className="eyebrow">Draft · round {d.Round + 1} of {d.KeepCounts.length}</span>
         <h2 className="display">Keep {left} {left === 1 ? "card" : "cards"}</h2>
@@ -270,7 +270,7 @@ function DraftPicker({ state, me, legal, cards, onPick }: { state: GameState; me
           {[...d.Accumulated[seat], ...kept].map((c, i) => <Card key={c + i} def={cards[c]} size="mini" />)}
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }
 
@@ -286,10 +286,10 @@ function LogDrawer({ events, names, onClose }: { events: GameView["events"]; nam
 
 function GameOver({ state, names, onExit }: { state: GameState; names: Names; onExit: () => void }) {
   return (
-    <motion.div className="overlay over" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+    <div className="overlay over fade-in">
       <span className="eyebrow">The island has a king</span>
       <h1 className="display">{state.WinnerId ? names.seat(state.WinnerId) : "No one"} {state.WinnerId && names.seat(state.WinnerId) === "You" ? "win!" : "wins"}</h1>
       <button className="btn btn-primary" onClick={onExit}>Back to the title</button>
-    </motion.div>
+    </div>
   );
 }

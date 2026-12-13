@@ -43,7 +43,8 @@ export function useLocalGame(spec: NewGameSpec | null): GameView | null {
   }, [spec]);
 
   // AI seats play on their own, paced so people can follow.
-  const pendingId = engine.current ? engine.current.view(null).Pending?.PlayerId : undefined;
+  const pub0 = engine.current?.view(null);
+  const pendingId = pub0 && pub0.Phase !== "GameOver" && pub0.Pending?.Kind !== "GameOver" ? pub0.Pending?.PlayerId : undefined;
   const aiToMove = !!pendingId && spec?.seats.find((s) => s.playerId === pendingId)?.isAi;
   useEffect(() => {
     if (!aiToMove) return;
