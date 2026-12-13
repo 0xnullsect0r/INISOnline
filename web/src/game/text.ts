@@ -52,7 +52,7 @@ export function describeEvent(e: GameEvent, n: Names): string | null {
     case "DeedLost": t = "gave up a Deed"; break;
     case "ClansPlaced": t = `placed ${clans(k)} in ${where}`; break;
     case "ClanRemoved": t = `lost a clan in ${where}`; break;
-    case "BuildingPlaced": t = `built a ${(e.Detail ?? "building").toLowerCase()} in ${where}`; break;
+    case "BuildingPlaced": t = `a ${(e.Detail ?? "building").toLowerCase()} now stands in ${where}`; break;
     case "ClansMoved": t = `moved ${clans(k)} into ${where}`; break;
     case "AdvantageTaken": t = `took the ${card} Advantage`; break;
     case "ClashStarted": t = `started a clash in ${where}`; break;
@@ -87,5 +87,5 @@ export function describeEvent(e: GameEvent, n: Names): string | null {
     default: t = null;
   }
   if (t === null) return null;
-  return who ? `${who} ${t}` : t;
+  return who ? `${who} ${t}` : t.charAt(0).toUpperCase() + t.slice(1);
 }
