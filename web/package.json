@@ -1,15 +1,22 @@
 {
-  "name": "web",
+  "name": "inis-online-web",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "./scripts/build-engine.sh && tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "engine": "./scripts/build-engine.sh",
+    "build:web": "tsc -b && vite build",
+    "test:e2e": "node tests/play-local.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
+    "@capacitor/status-bar": "^9.0.2",
     "@fontsource/alegreya-sans": "^5.3.1",
     "@fontsource/alegreya-sc": "^5.3.1",
     "motion": "^15.0.2",
@@ -17,6 +24,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
