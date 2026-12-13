@@ -1,0 +1,82 @@
+/* INIS Online design tokens. Direction: an illuminated manuscript at night.
+   Dominant: night-sea slate. Accent (interactive only): brand violet. Honours: torc gold.
+   Type: Alegreya SC (titles, card names) + Alegreya Sans (everything else). Spacing: 4 px base. */
+:root {
+  --sea-0: #0b131c;      /* deepest water, page ground */
+  --sea-1: #12202c;
+  --sea-2: #1a2d3b;      /* raised surfaces */
+  --sea-3: #24394a;
+  --line: #34506380;     /* hairlines on sea */
+  --parchment: #efe4cc;  /* card faces */
+  --parchment-2: #e2d3b2;
+  --ink: #2a2118;        /* text on parchment */
+  --ink-2: #5a4a37;
+  --text: #e9e3d6;       /* text on sea */
+  --text-2: #a9b4ba;
+  --text-3: #74858f;
+  --violet: #a77bf3;     /* interactive: selection, primary action, focus */
+  --violet-2: #c4a8f8;
+  --violet-ink: #1c1030;
+  --gold: #d8a24a;       /* honours: Brenn, Pretenders, Deeds, Capital */
+  --gold-2: #f0c879;
+  --danger: #e0715c;
+
+  --clan-Red: #d9533f;
+  --clan-Blue: #3f86d9;
+  --clan-Green: #46a467;
+  --clan-Yellow: #e2b93b;
+  --clan-White: #e8e8e2;
+  --clan-Purple: #9a62c9;
+  --clan-Orange: #e48a3a;
+  --clan-Teal: #3bb3aa;
+
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px;
+  --r1: 6px; --r2: 10px; --r3: 16px;
+
+  --font-display: "Alegreya SC", Georgia, serif;
+  --font-ui: "Alegreya Sans", system-ui, sans-serif;
+  --t-xs: 12px; --t-sm: 14px; --t-md: 16px; --t-lg: 20px; --t-xl: 28px; --t-2xl: 40px; --t-3xl: 64px;
+
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --safe-l: env(safe-area-inset-left, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  background: var(--sea-0);
+  color: var(--text);
+  font: 400 var(--t-md)/1.4 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  user-select: none;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
+
+/* ---- buttons ---- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
+  min-height: 44px; padding: 0 var(--s5);
+  border: 1px solid var(--line); border-radius: var(--r1);
+  background: var(--sea-2); color: var(--text);
+  font: 600 var(--t-md)/1 var(--font-ui); letter-spacing: .02em;
+  transition: background .15s var(--ease), border-color .15s var(--ease), transform .1s var(--ease);
+}
+.btn:hover { background: var(--sea-3); }
+.btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn-primary { background: var(--violet); border-color: var(--violet); color: var(--violet-ink); }
+.btn-primary:hover { background: var(--violet-2); }
+.btn-quiet { background: transparent; border-color: transparent; color: var(--text-2); }
+.btn-quiet:hover { background: var(--sea-2); color: var(--text); }
+
+.display { font-family: var(--font-display); font-weight: 700; letter-spacing: .04em; }
+.eyebrow { font: 700 var(--t-xs)/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--text-3); }

@@ -1,0 +1,31 @@
+.board { width: 100%; height: 100%; display: block; touch-action: none; }
+.sea-waves path { fill: none; stroke: #2a4a5e; stroke-width: 2; stroke-linecap: round; opacity: .45; }
+
+.shallows polygon { fill: #1c3a4a; stroke: #24485a; stroke-width: 2; }
+
+.tile { cursor: default; transition: opacity .25s var(--ease), filter .25s var(--ease); }
+.tile .coast { fill: none; stroke-width: 5; stroke-linejoin: round; }
+.tile .vignette { fill: none; stroke: #00000030; stroke-width: 26; }
+.tile .ring { fill: none; stroke: transparent; stroke-width: 6; transition: stroke .2s var(--ease); }
+
+.tile.pickable { cursor: pointer; }
+.tile.pickable .ring { stroke: var(--violet-2); stroke-dasharray: 14 10; animation: march 1.2s linear infinite; }
+.tile.selected .ring { stroke: var(--violet); stroke-dasharray: none; stroke-width: 9; }
+.tile.dim { filter: brightness(.78) saturate(.8); }
+.tile.clash .ring { stroke: var(--gold-2); stroke-width: 7; }
+.clash-glow { animation: pulse 1.6s var(--ease) infinite; pointer-events: none; }
+@keyframes march { to { stroke-dashoffset: -48; } }
+@keyframes pulse { 50% { opacity: .35; } }
+
+.ribbon rect { fill: #0b131cd9; stroke: #ffffff22; }
+.ribbon text { fill: var(--text); font: 700 15px var(--font-display); letter-spacing: .02em; text-anchor: middle; }
+
+.bldg circle { fill: #0b131ce0; stroke: #ffffff30; stroke-width: 1.5; }
+.bldg path { fill: var(--parchment); }
+.bldg.capital path, .bldg.festival path { fill: var(--gold-2); }
+.bldg.capital circle { stroke: var(--gold); }
+
+.clan .body { fill: var(--clan); stroke: #0b131c; stroke-width: 2; }
+.clan .shadow { fill: #00000055; }
+.clan .count-bg { fill: #0b131c; stroke: var(--clan); stroke-width: 2; }
+.clan .count { fill: var(--text); font: 700 11px var(--font-ui); text-anchor: middle; }
