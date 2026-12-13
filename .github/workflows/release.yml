@@ -115,7 +115,7 @@ jobs:
         run: |
           V=${TAG#v}; P=${V%%-*}
           bun install --frozen-lockfile
-          bun run build
+          bash scripts/build-engine.sh && bun run build:web   # bun cannot exec .sh scripts on Windows
           bun x tauri build --bundles msi --config "{\"version\":\"$P\"}"
           mkdir -p "$GITHUB_WORKSPACE/dist"
           cp src-tauri/target/release/bundle/msi/*.msi "$GITHUB_WORKSPACE/dist/INISOnline-$V-windows-x64.msi"
