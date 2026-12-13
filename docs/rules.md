@@ -19,12 +19,9 @@ our own words** (never the publisher's verbatim copy).
 - **67 cards: 17 Action, 16 Advantage, 30 Epic Tale, 4 Reference.**
 - Tokens: 1 Brenn, 1 Flock of Crows, 4 Pretender, 8 Deed, 1 Festival marker.
 
-> **Action-card composition note.** Our `cards.json` holds **23** Action cards =
-> the **17 base** cards **+ the *Seasons of Inis* expansion** Action cards (the 4
-> new "5th-player" cards — Clans Harmony, Emissaries, Fili, Raid — plus the 2
-> updated Exploration/Druid that replace the base versions). In a pure base game
-> only the 17 base cards are used; the 4 cards flagged `fourPlayerOnly` are removed
-> for games with fewer than four players.
+> **Action-card composition.** `cards.json` holds the **17 base** Action cards (Master Craftsman,
+> Scouts & Spies, Emissaries and Raid are used only with four players) plus the *Seasons of Inis*
+> cards (Clans' Harmony, Fili and the updated Exploration/Druid), used only with that option.
 
 ## Victory (threshold 6; deeds = wild +1)
 Three conditions, each met at value ≥ 6 (a Deed adds +1 to any one condition; a

@@ -4,9 +4,10 @@ import { Title } from "./ui/Title";
 import { NewGame } from "./ui/NewGame";
 import { Table } from "./ui/Table";
 import { loadCatalogue, type NewGameSpec } from "./engine/engine";
-import { useLocalGame } from "./game/useLocalGame";
+import { useLocalGame, savedGame } from "./game/useLocalGame";
 import { useOnlineGame } from "./net/useOnlineGame";
 import { Online } from "./ui/Online";
+import { HowToPlay } from "./ui/HowToPlay";
 import type { Catalogue, TerritoryDef } from "./game/types";
 
 type Screen = { name: "title" } | { name: "new" } | { name: "local"; spec: NewGameSpec } | { name: "online" } | { name: "onlineGame"; gameId: string } | { name: "rules" };
@@ -24,10 +25,14 @@ export default function App() {
   if (!cat) return <Loading />;
   switch (screen.name) {
     case "new": return <NewGame onBack={() => setScreen({ name: "title" })} onStart={(s) => setScreen({ name: "local", spec: s })} />;
+    case "rules": return <HowToPlay onBack={() => setScreen({ name: "title" })} />;
     case "online": return <Online onBack={() => setScreen({ name: "title" })} onGame={(gameId) => setScreen({ name: "onlineGame", gameId })} />;
     case "onlineGame": return online ? <Table game={online} cat={cat} onExit={() => setScreen({ name: "online" })} /> : <Loading text="Joining the table…" />;
     case "local": return game ? <Table game={game} cat={cat} onExit={() => setScreen({ name: "title" })} /> : <Loading />;
-    default: return <Title defs={tdefs} onPlay={() => setScreen({ name: "new" })} onOnline={() => setScreen({ name: "online" })} onRules={() => setScreen({ name: "rules" })} />;
+    default: {
+      const saved = savedGame();
+      return <Title defs={tdefs} onContinue={saved ? () => setScreen({ name: "local", spec: saved }) : undefined} onPlay={() => setScreen({ name: "new" })} onOnline={() => setScreen({ name: "online" })} onRules={() => setScreen({ name: "rules" })} />;
+    }
   }
 }
 

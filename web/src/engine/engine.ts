@@ -16,7 +16,7 @@ interface Host {
 }
 
 export interface SeatSpec { playerId: string; displayName: string; color: string; isAi: boolean }
-export interface NewGameSpec { seed: number; seats: SeatSpec[]; seasons?: boolean; extended?: boolean }
+export interface NewGameSpec { seed: number; seats: SeatSpec[]; seasons?: boolean; extended?: boolean; /** A saved game to continue (LocalEngine.save()). */ resume?: string }
 
 let hostPromise: Promise<Host> | null = null;
 
@@ -43,7 +43,9 @@ export class LocalEngine {
 
   static async create(spec: NewGameSpec): Promise<LocalEngine> {
     const host = await loadHost();
-    return new LocalEngine(host, host.Create(JSON.stringify({ seasons: false, extended: false, ...spec })));
+    if (spec.resume) return new LocalEngine(host, host.Load(spec.resume));
+    const { resume: _r, ...fresh } = spec;
+    return new LocalEngine(host, host.Create(JSON.stringify({ seasons: false, extended: false, ...fresh })));
   }
 
   static async load(state: string): Promise<LocalEngine> {

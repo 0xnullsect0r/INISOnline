@@ -11,8 +11,8 @@ const ISLAND: [string, number, number, Partial<Record<string, number>>][] = [
   ["territory.valley", 0, 1, { Red: 1, Blue: 1 }], ["territory.tir_na_nog", 2, -1, {}],
 ];
 
-export function Title({ defs, onPlay, onOnline, onRules }: {
-  defs: Record<string, TerritoryDef>; onPlay: () => void; onOnline: () => void; onRules: () => void;
+export function Title({ defs, onPlay, onOnline, onRules, onContinue }: {
+  defs: Record<string, TerritoryDef>; onPlay: () => void; onOnline: () => void; onRules: () => void; onContinue?: () => void;
 }) {
   const territories: Record<string, TerritoryState> = {};
   ISLAND.forEach(([id, q, r, clans], i) => {
@@ -31,7 +31,8 @@ export function Title({ defs, onPlay, onOnline, onRules }: {
         <h1 className="display">INIS</h1>
         <p className="tag">Lead your clan, gather the old tales, and be crowned on the island.</p>
         <nav className="menu">
-          <button className="btn btn-primary" onClick={onPlay}>Play</button>
+          {onContinue && <button className="btn btn-primary" onClick={onContinue}>Continue your game</button>}
+          <button className={`btn${onContinue ? "" : " btn-primary"}`} onClick={onPlay}>{onContinue ? "New game" : "Play"}</button>
           <button className="btn" onClick={onOnline}>Play online</button>
           <button className="btn btn-quiet" onClick={onRules}>How to play</button>
         </nav>
