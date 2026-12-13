@@ -3,6 +3,29 @@
 Newest entry first. `transfer.md` is the older, deeper design handoff (phases, engine
 contract, conventions); this file tracks the publishing work and what is really done.
 
+## 2026-12-12 (Claude Code): card rules pass, hex island, v1.2.5; App Store 2.1 rejection
+
+- **App Store 1.2.3 was REJECTED (2.1 Information Needed)**, not a bug: Apple wants a screen recording
+  from a physical device (launch, register, login, play, delete account) plus answers 1–7. Answers are
+  in the version's App Review notes (ASC API, `appStoreReviewDetails/73dd3549-…`). **Waiting on Ari's
+  iPhone recording** (asked via Aetheris). Then: reply in Resolution Center (Brave, live desktop; ASC
+  login = Pass Shared "Apple Developer", needs `PROTON_PASS_AGENT_REASON`), attach the video, attach build
+  1.2.5 (rename the version 1.2.3 → 1.2.5 first; the build's short version must match) and resubmit.
+- **Rules**: researched the real card list (rulebook + designer-approved card clarifications). The base deck
+  had two invented cards (Coalition, The King and the Land), Emissaries/Raid were filed under the expansion,
+  and many effects were no-ops; human Conquest/Migration/Emissaries/Scouts did nothing (no source
+  territory was sent). Now: every Season effect, one-tap targeting (engine fills choices), Triskel windows
+  (`PendingKind.Reaction`, `GameEngine.Cards.cs`), clash Triskels, attack defences, Mountains tile effect,
+  no-clans rule. Details and simplifications in `docs/rules.md`. Gates of Tír na nÓg tile effect and two of
+  the four Seasons 5th-player cards are unconfirmed (5p Seasons deck topped up with base cards).
+- **Board**: tiles have axial hex positions (`HexGrid`), adjacency = touching hexes, the client draws the
+  real island; Exploration draws a random tile. Old saved games fall back to the ring.
+- **Chat** relay disabled server-side (no moderation; App Store 1.2). AI private draws redacted in local logs.
+- **Site**: `project:inis` published live with the TestFlight beta (admin API); `/test` iPhone section in
+  aricummings.com v0.2.3 (tagged); INIS DB backup timer files committed there (already installed on Web).
+- Local AriPC: aspnet-runtime + dotnet-runtime-8.0 installed, so `dotnet test Inis.slnx` runs locally (103 + 9).
+- Client playtested (virtual KWin session, OpenGL driver: `godot --path game --rendering-driver opengl3`).
+
 ## 2026-12-11 00:00 (Claude Code): closed-beta pass, TestFlight public link, v1.2.4
 
 - **Multiplayer verified on production**: scripted 2 accounts + AI over `wss://…/api/ws/game` to
