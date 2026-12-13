@@ -1,0 +1,25 @@
+.newgame {
+  position: fixed; inset: 0; overflow-y: auto;
+  padding: calc(var(--s5) + var(--safe-t)) calc(var(--s7) + var(--safe-r)) calc(var(--s5) + var(--safe-b)) calc(var(--s7) + var(--safe-l));
+  display: flex; flex-direction: column; gap: var(--s5); max-width: 760px;
+}
+.newgame header { display: flex; align-items: center; gap: var(--s3); }
+.newgame h1 { margin: 0; font-size: var(--t-2xl); color: var(--parchment); }
+.newgame section { display: flex; flex-direction: column; gap: var(--s2); }
+.seg { display: flex; gap: var(--s2); }
+.seg .btn { width: 64px; }
+.seats { display: flex; gap: var(--s2); flex-wrap: wrap; }
+.seat {
+  display: flex; align-items: center; gap: var(--s2); min-height: 48px; padding: 0 var(--s4);
+  border-radius: var(--r1); border: 1px solid var(--line); background: var(--sea-1); color: var(--text-2);
+}
+.seat .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--clan); }
+.seat.person { border-color: var(--violet); color: var(--text); background: var(--sea-2); font-weight: 700; }
+.note { margin: 0; color: var(--text-3); font-size: var(--t-sm); }
+.toggle { display: flex; gap: var(--s2); align-items: center; color: var(--text-2); }
+.toggle input { width: 20px; height: 20px; accent-color: var(--violet); }
+.btn.big { min-height: 52px; font-size: var(--t-lg); padding: 0 var(--s6); }
+@media (max-height: 500px) {
+  .newgame { gap: var(--s3); padding-top: calc(var(--s3) + var(--safe-t)); }
+  .newgame h1 { font-size: var(--t-xl); }
+}
