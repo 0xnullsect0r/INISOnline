@@ -1,13 +1,13 @@
 # Google Play listing — INIS Online
 
 Package `com.aricummings.inisonline`. The icon and feature graphic are copied from nullsector-brand
-(`logos/inis/`, commit f778adb: the violet cairn); `game/art/icons/` holds the app icons from the same set.
+(`logos/inis/`, commit f778adb: the violet cairn); the app icons are generated from the same set (`web/assets/`).
 
 | File | Play Console field |
 | --- | --- |
 | `icon-512.png` | App icon (512 × 512, full-bleed; Play applies the mask) |
 | `feature-graphic.png` | Feature graphic (1024 × 500) |
-| `phone-*.png` | Phone screenshots (1920 × 1080, 16:9, violet UI; taken on desktop at 1080p) |
+| `phone-*.png` | Phone screenshots (1920 × 1080, 16:9; the v2 client, `/tmp/storeshots.mjs`-style Playwright capture) |
 
 ## Store listing
 
@@ -16,7 +16,7 @@ Package `com.aricummings.inisonline`. The icon and feature graphic are copied fr
 **Short description** (80 max):
 
 ```
-Celtic card-drafting and area control: play the island vs AI, LAN or online.
+Celtic card drafting and area control: play vs the computer or online.
 ```
 
 **Full description** (4,000 max):
@@ -25,16 +25,15 @@ Celtic card-drafting and area control: play the island vs AI, LAN or online.
 INIS Online is an unofficial, fan-made digital adaptation of the board game INIS: lead a Celtic clan across a growing island, draft action cards, spread your clans, build sanctuaries and citadels, and become the island's High King.
 
 Ways to play
-- Single-player against AI opponents
-- Local hotseat: pass the device around the table
-- LAN: host a game for players on the same network
-- Online: free account, lobbies with private codes, friends, fill empty seats with AI
+- Single-player against computer opponents
+- Pass and play: several people on one device
+- Online: free account, lobbies with invite codes, fill empty seats with the computer
+- Also in your browser at inis.aricummings.com/play
 
 The game
-- 2 to 5 players, plus an optional house-ruled 6–8 player mode
-- Optional Seasons of Inis expansion cards and fifth clan
-- Card drafting each round, then actions, clashes and the race to a victory condition
-- A tilted 2.5D island that grows as territories are explored
+- 2 to 4 players, or 5 with the optional Seasons of Inis cards and fifth clan
+- Card drafting each year, then Season and Triskel cards, clashes and the race to a claim on the throne
+- A hand-drawn island that grows as territories are explored
 
 Fair and quiet
 No ads, no in-app purchases, no tracking. Online play needs only a username and password.
@@ -57,7 +56,7 @@ INIS Online is an unofficial fan project with original artwork. INIS is © Matag
 - **Account deletion URL** (Data safety): `https://inis.aricummings.com/delete-account`.
   In app: Settings → Account → Delete my account.
 - **App access:** "All or some functionality is restricted" is NOT needed: single-player,
-  hotseat and LAN need no account; online play lets reviewers register their own account
+  pass-and-play need no account; online play lets reviewers register their own account
   in-app (no invite). Choose "All functionality is available without special access".
 - **Ads:** No.
 - **Content rating (IARC):** Category **Game** (board/strategy). Violence: fantasy clan
