@@ -3,6 +3,26 @@
 Newest entry first. `transfer.md` is the older, deeper design handoff (phases, engine
 contract, conventions); this file tracks the publishing work and what is really done.
 
+## 2026-12-13 later (Claude Code): v2.0.0 / v2.0.1 shipped, /play live, Godot retired
+
+- **v2.0.0** (new client on mobile) and **v2.0.1** (desktop via Tauri too) released, all CI green:
+  Play alpha committed both; TestFlight builds 2000099 + 2000199 VALID, 2.0.0 sent to the public group
+  (beta review WAITING_FOR_REVIEW). macOS DMG signed + notarized (Accepted).
+- **Prod server v2.0.1** (`.env.pre-inis-v2.0.1` backup on Web). The image also serves the web client at
+  **https://inis.aricummings.com/play/** (NPM host 67 gained a `/play` location → 10.83.6.10:8188; backup of
+  the old locations in `~/.cache/inis-site/npm-host67-locations.backup.json`). Verified with full local and
+  online UI games on prod.
+- **Site**: `project:inis` copy published (browser play first, LAN gone), download rules updated
+  (AppImage tar.gz, .deb, no iOS file), aricummings.com **v0.2.8** tagged.
+- **Play listing**: new screenshots + text without LAN **submitted for review** (Publishing overview). The
+  service account has no listing permission; listing edits go through the console in Ari's Brave (u/1).
+- **App Store**: version renamed **1.2.3 → 2.0.1**, build 2.0.1 attached, new screenshots (iPhone 6.9"
+  + iPad 13"), description/promo/keywords without LAN, review notes rewritten for the new UI. Still
+  REJECTED-state waiting on **Ari's iPhone screen recording** of the v2 app; then reply in Resolution
+  Center and resubmit.
+- **Godot client removed** from the repo (history keeps it); README/docs rewritten.
+- Store screenshot script: `/tmp/storeshots.mjs`-style (Playwright at 956×440@3, 1376×1032@2, 960×540@2).
+
 ## 2026-12-13 (Claude Code): client rebuild in web/ (Ari: "redo everything you see")
 
 Plan: `docs/rebuild-plan.md`. The Godot client looked like a desktop panel on a phone; it is being

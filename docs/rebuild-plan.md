@@ -73,3 +73,8 @@ AI, the server, accounts, the protocol, store listings and bundle ids stay.
 - First paint < 2 s on a mid phone; engine ready < 4 s (wasm cached after first load).
 - Full games vs AI and online complete in automated browser runs (Playwright) on phone and desktop sizes.
 - Visual review by screenshot at each phase; Ari sees mockups before Phase 2 work goes far.
+
+## Progress (2026-12-13)
+Phases 0–5 and 7 done; 6 mostly: v2.0.1 on every platform, `/play` live, store assets replaced.
+Open: App Store resubmission (needs Ari's recording), Play listing review, onboarding/tutorial polish,
+painted art (needs Ari's OK to spend Figma AI credits, or stays hand-drawn SVG).
