@@ -22,5 +22,7 @@ createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictM
 
 // App Review recording build only (VITE_DEMO=1): the app walks itself through the typical flow.
 if (import.meta.env.VITE_DEMO === "1") {
-  import("./demo/autopilot").then((m) => m.runAutopilot()).catch((e) => console.error(e));
+  addEventListener("error", (e) => console.log("AUTOPILOT window error", e.message));
+  addEventListener("unhandledrejection", (e) => console.log("AUTOPILOT unhandled", String(e.reason)));
+  import("./demo/autopilot").then((m) => m.runAutopilot()).catch((e) => console.log("AUTOPILOT failed", String(e)));
 }

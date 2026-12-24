@@ -17,7 +17,7 @@ function useBusy() {
   const [error, setError] = useState<string | null>(null);
   const run = async (f: () => Promise<void>) => {
     setBusy(true); setError(null);
-    try { await f(); } catch (x) { setError(x instanceof ApiError || x instanceof Error ? x.message : String(x)); }
+    try { await f(); } catch (x) { console.log("AUTOPILOT action failed", String(x)); setError(x instanceof ApiError || x instanceof Error ? x.message : String(x)); }
     finally { setBusy(false); }
   };
   return { busy, error, run, setError };

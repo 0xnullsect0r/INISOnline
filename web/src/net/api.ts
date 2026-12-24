@@ -19,12 +19,17 @@ export class ApiError extends Error {
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
 
+const demo = import.meta.env.VITE_DEMO === "1";
+
 async function raw(method: string, path: string, body?: unknown, token?: string): Promise<Response> {
-  return fetch(serverUrl() + path, {
+  if (demo) console.log(`AUTOPILOT api ${method} ${path}`);
+  const r = await fetch(serverUrl() + path, {
     method,
     headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+  if (demo) console.log(`AUTOPILOT api ${method} ${path} -> ${r.status}`);
+  return r;
 }
 
 async function parse<T>(r: Response): Promise<T> {

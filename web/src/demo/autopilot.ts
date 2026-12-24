@@ -15,6 +15,7 @@ function ripple(x: number, y: number) {
 }
 
 async function tap(el: Element | null, label: string) {
+  console.log(`AUTOPILOT tap ${label}`);
   if (!el) throw new Error(`autopilot: nothing to tap for "${label}"`);
   (el as HTMLElement).scrollIntoView({ block: "center" });
   await sleep(250);
