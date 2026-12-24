@@ -56,6 +56,8 @@ jobs:
           kill -INT $REC; wait $REC || true
           mkdir -p out; cp "$RUNNER_TEMP/inis-review.mp4" out/
           xcrun simctl io "$UDID" screenshot out/last-frame.png
+          xcrun simctl spawn "$UDID" log show --last 15m --style compact \
+            --predicate 'process == "App" OR process CONTAINS "WebContent" OR eventMessage CONTAINS "Capacitor"' > out/app-log.txt 2>&1 || true
           ls -la out
       - uses: actions/upload-artifact@v4
         with: { name: inis-review-video, path: out/* }
