@@ -17,6 +17,10 @@ contract, conventions); this file tracks the publishing work and what is really 
   `web/src/demo/autopilot.ts`: register → 2-seat online game with a computer seat → moves → delete account) and
   records it with `simctl io recordVideo` (it drops the final frame; append `last-frame.png`).
 - TestFlight 2.0.1 added to the public group, beta review WAITING_FOR_REVIEW.
+- **After Apple approves** (version is AFTER_APPROVAL, it goes live by itself): switch the site's iPhone copy from
+  TestFlight to the App Store link (`project:inis` via `~/.cache/inis-site/publish-inis.mjs`-style admin API
+  script + `apps/projects-web/src/tenants/inis/content.json`/seed + `downloads.ts` ios note, site release).
+  Checked 2026-12-24 03:50 UTC: still WAITING_FOR_REVIEW; Play listing update approved and live; all endpoints 200.
 - DivoMax3 (shared Lackner Mac): its Xcode 26.5 has an outdated CoreSimulator (needs an admin component install)
   and only the iOS 18.5 runtime, so it can't build for the simulator; nothing left on it (`~/Repos/inis` removed).
 - App Compliance shows China-only items (Security Assessment, AIGC); China mainland isn't in availability.
