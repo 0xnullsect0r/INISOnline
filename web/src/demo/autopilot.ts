@@ -83,7 +83,8 @@ async function playMoves(moves: number) {
 export async function runAutopilot() {
   const name = `review_${Math.random().toString(36).slice(2, 7)}`;
   const password = `Inis-${Math.random().toString(36).slice(2, 10)}`;
-  await sleep(3500);                                   // the title screen, as launched
+  await button("Play online", 60000);                // the title screen, as launched
+  await sleep(4000);
   await tap(await button("Play online"), "Play online");
   await tap(await button("New account"), "New account");
   await type(document.querySelector('input[autocomplete="username"]'), name);
