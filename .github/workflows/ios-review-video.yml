@@ -50,7 +50,7 @@ jobs:
           xcrun simctl launch "$UDID" com.aricummings.inisonline
           for i in $(seq 1 60); do
             sleep 5
-            if xcrun simctl spawn "$UDID" log show --last 2m --style compact --predicate 'eventMessage CONTAINS "AUTOPILOT DONE"' 2>/dev/null | grep -q "AUTOPILOT DONE"; then echo "autopilot finished"; break; fi
+            if xcrun simctl spawn "$UDID" log show --last 2m --style compact --predicate 'process == "App" AND eventMessage CONTAINS "AUTOPILOT DONE"' 2>/dev/null | grep -q "AUTOPILOT DONE"; then echo "autopilot finished"; break; fi
           done
           sleep 3
           kill -INT $REC; wait $REC || true
