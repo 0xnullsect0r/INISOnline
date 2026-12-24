@@ -3,6 +3,24 @@
 Newest entry first. `transfer.md` is the older, deeper design handoff (phases, engine
 contract, conventions); this file tracks the publishing work and what is really done.
 
+## 2026-12-23 (Claude Code): App Store 2.0.1 resubmitted
+
+- **App Store 2.0.1 is WAITING_FOR_REVIEW** (submission 45b2120e, resubmitted 2026-12-24 02:01 UTC). Replied to
+  the 2.1 request in Resolution Center with the answers + `packaging/appstore/review-recording.mp4` (81 s,
+  recorded on the iOS 26.5 iPhone 17 Pro **simulator**, labelled as such, offering a device recording if Apple
+  insists). If Apple rejects it for not being a physical-device recording, Ari records the same flow on his
+  iPhone from TestFlight.
+- The blocker after the rename was a **new required "Header" product-page asset** (5244×2950 or 3840×1646):
+  `packaging/appstore/header-5244x2950.png` uploaded on the version page, then "Update Review" made the item
+  Ready for Review. The ASC API only said "Version is not ready to be submitted yet".
+- Recording: `.github/workflows/ios-review-video.yml` (dispatch) builds a `VITE_DEMO=1` app (in-app autopilot,
+  `web/src/demo/autopilot.ts`: register → 2-seat online game with a computer seat → moves → delete account) and
+  records it with `simctl io recordVideo` (it drops the final frame; append `last-frame.png`).
+- TestFlight 2.0.1 added to the public group, beta review WAITING_FOR_REVIEW.
+- DivoMax3 (shared Lackner Mac): its Xcode 26.5 has an outdated CoreSimulator (needs an admin component install)
+  and only the iOS 18.5 runtime, so it can't build for the simulator; nothing left on it (`~/Repos/inis` removed).
+- App Compliance shows China-only items (Security Assessment, AIGC); China mainland isn't in availability.
+
 ## 2026-12-13 later (Claude Code): v2.0.0 / v2.0.1 shipped, /play live, Godot retired
 
 - **v2.0.0** (new client on mobile) and **v2.0.1** (desktop via Tauri too) released, all CI green:
