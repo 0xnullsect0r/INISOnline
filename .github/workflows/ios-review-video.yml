@@ -1,0 +1,61 @@
+name: iOS review video
+
+# Records the App Review screen recording: a demo build of the app (VITE_DEMO=1, the in-app autopilot
+# in web/src/demo/autopilot.ts) on the newest iPhone simulator, walking through launch, registration,
+# an online game with a computer seat, a few moves and account deletion. Output: an .mp4 artifact.
+on:
+  workflow_dispatch:
+
+jobs:
+  record:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - name: Demo build of the web app, synced into iOS
+        working-directory: web
+        run: |
+          bun install --frozen-lockfile
+          VITE_DEMO=1 bun run build
+          npx cap sync ios
+      - name: Pick the newest iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys,re
+          d=json.load(sys.stdin)["devices"]
+          rts=sorted([k for k in d if "iOS" in k], key=lambda k:[int(x) for x in re.findall(r"\d+",k.split("iOS")[-1])])
+          for rt in reversed(rts):
+              ph=[x for x in d[rt] if x["name"].startswith("iPhone") and "Pro" in x["name"] and "Max" not in x["name"]] or [x for x in d[rt] if x["name"].startswith("iPhone")]
+              if ph: print(ph[-1]["udid"]); print(rt, ph[-1]["name"], file=sys.stderr); break')
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+      - name: Build for the simulator
+        working-directory: web/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -destination "id=$UDID" \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build | tail -5
+      - name: Record
+        run: |
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products" -name "App.app" -maxdepth 2 | head -1)
+          xcrun simctl install "$UDID" "$APP"
+          sleep 5
+          xcrun simctl io "$UDID" recordVideo --codec=h264 --force "$RUNNER_TEMP/inis-review.mp4" & REC=$!
+          sleep 3
+          xcrun simctl launch "$UDID" com.aricummings.inisonline
+          for i in $(seq 1 60); do
+            sleep 5
+            if xcrun simctl spawn "$UDID" log show --last 2m --style compact --predicate 'eventMessage CONTAINS "AUTOPILOT DONE"' 2>/dev/null | grep -q "AUTOPILOT DONE"; then echo "autopilot finished"; break; fi
+          done
+          sleep 3
+          kill -INT $REC; wait $REC || true
+          mkdir -p out; cp "$RUNNER_TEMP/inis-review.mp4" out/
+          xcrun simctl io "$UDID" screenshot out/last-frame.png
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: inis-review-video, path: out/* }

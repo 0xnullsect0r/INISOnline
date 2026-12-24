@@ -19,3 +19,8 @@ import { prime } from "./audio/sound";
 addEventListener("pointerdown", () => prime(), { once: true });
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
+
+// App Review recording build only (VITE_DEMO=1): the app walks itself through the typical flow.
+if (import.meta.env.VITE_DEMO === "1") {
+  import("./demo/autopilot").then((m) => m.runAutopilot()).catch((e) => console.error(e));
+}
