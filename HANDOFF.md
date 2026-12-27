@@ -3,6 +3,20 @@
 Newest entry first. `transfer.md` is the older, deeper design handoff (phases, engine
 contract, conventions); this file tracks the publishing work and what is really done.
 
+## 2026-12-26 (Claude Code): App Store 2.0.1 live, site switched
+
+- **INIS Online 2.0.1 is live on the App Store** since 2026-12-25: https://apps.apple.com/app/id6783459844
+  (iTunes lookup answers for the id).
+- **Site**: live `project:inis` document republished through the admin API (`~/.cache/inis-site/publish-inis-appstore.mjs`;
+  `admin.env` there had stale credentials, refreshed from the vault item `admin.aricummings.com`). The CMS caps
+  `status` at 100 characters. Front page now has the App Store link, iPhone platform "Released · App Store", FAQ and
+  action text updated. Code: aricummings.com d8f88bd / **v0.2.33** (tenant `content.json` + API seed, downloads page
+  "Get it on the App Store" button, Test it page iOS section points to the App Store; TestFlight wording gone).
+- **PR #2** (Godot adaptive icon layers) reviewed and closed as superseded: its files were removed with the Godot
+  client. The current launcher icons are in `web/android/app/src/main/res/`; the circle-mask clipping check was not
+  redone for them.
+- TestFlight public link still works for betas; nothing on the site links it any more.
+
 ## 2026-12-23 (Claude Code): App Store 2.0.1 resubmitted
 
 - **App Store 2.0.1 is WAITING_FOR_REVIEW** (submission 45b2120e, resubmitted 2026-12-24 02:01 UTC). Replied to
