@@ -15,10 +15,11 @@ contract, conventions); this file tracks the publishing work and what is really 
 - **PR #2** (Godot adaptive icon layers) reviewed and closed as superseded: its files were removed with the Godot
   client. The current launcher icons are in `web/android/app/src/main/res/`; the circle-mask clipping check was not
   redone for them.
-- Checked 2026-12-27 05:38 UTC: front page live with 3× apps.apple.com/app/id6783459844. /download and /test still
-  show TestFlight until v0.2.33's CI finishes (tag builds take ~60-70 min here) and the updater installs it; then
-  `curl -s https://inis.aricummings.com/download | grep apps.apple.com` (and /test) should hit, TestFlight should not.
-- TestFlight public link still works for betas; once v0.2.33 is live, nothing on the site links it.
+- **v0.2.33 live** 2026-12-27 06:35 UTC. The first tag build failed 10 xUnit tests on port clashes ("Not enough free
+  ports in 8100-8109": the main and tag runs tested on the same runner VM at once); the failed job was re-run, then
+  went green (tests 05:53, images + smoke + updater test + push 06:26), and the updater installed it. curl: `/` 3×,
+  `/download` 2×, `/test` 2× `apps.apple.com/app/id6783459844`, 0× TestFlight on all three.
+- TestFlight public link still works for betas; nothing on the site links it.
 
 ## 2026-12-23 (Claude Code): App Store 2.0.1 resubmitted
 
