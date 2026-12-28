@@ -17,9 +17,11 @@ contract, conventions); this file tracks the publishing work and what is really 
   invented (the Season reference card text was never sourced). Porting = rewrite on `ReactionWindow` + `HexGrid`
   once the Season card and the 6 new territories' effects are sourced; plus web tiles, harbour/island drawing,
   season wheel, festival and sea-move UI.
-- **Unreleased on main**: 6ec8132 hand-fan fix (portrait phones: big hands overflowed the row, leftmost cards
-  unreachable; CI's 390x844 UI game timed out on it, 3/30 runs). Ships with the next tag; not tagged now so
-  App Store 2.0.3's review isn't disturbed.
+- **v2.0.4** (release run 52231660419 green; prod server v2.0.4, `.env.pre-inis-v2.0.4`): hand-fan fix 6ec8132
+  (portrait phones: big hands overflowed, leftmost cards unreachable) + UI test taps where a card is on top
+  (cc76a62). Verified on prod: /api/health 200, portrait UI game and online game passed. TestFlight 2000499 in the
+  public group (beta review queued). App Store 2.0.3 review keeps build 2000399; send 2.0.4 as the next App Store
+  version after 2.0.3 is decided.
 - Everything below is history, newest first; where it disagrees with this block, this block wins.
 
 ## 2026-12-27 evening (Claude Code): v2.0.3 to the App Store, Seasons labelled experimental
