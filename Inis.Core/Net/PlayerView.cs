@@ -62,7 +62,7 @@ public static class PlayerView
     public static GameEvent RedactEvent(GameEvent e, string? recipientId) => e.Kind switch
     {
         // Private to the player who drew / took / set aside / saw the card.
-        "DrewEpic" or "TookEpic" or "TookSetAside" or "SetAside" or "TookBack"
+        "DrewEpic" or "TookEpic" or "DraftKept" or "TookSetAside" or "SetAside" or "TookBack"
             when e.PlayerId != recipientId => e with { CardId = null },
         // A look at someone's hand (Scouts & Spies, Moor): only the viewer learns what was there.
         "Revealed" when e.PlayerId != recipientId => e with { Detail = OnlyWho(e.Detail) },

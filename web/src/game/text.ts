@@ -48,6 +48,18 @@ export function describeEvent(e: GameEvent, n: Names): string | null {
     case "Pass": t = "passed"; break;
     case "TakePretender": t = "claimed the throne (Pretender)"; break;
     case "DrewEpic": t = card ? `drew the Epic Tale ${card}` : "drew an Epic Tale"; break;
+    case "DraftRound": {
+      const [round, keep] = (e.Detail ?? "|").split("|");
+      return `Draft round ${round}: each player keeps ${keep === "1" ? "1 card" : `${keep} cards`}`;
+    }
+    case "DraftKept": t = card ? `kept ${card}` : "kept a card"; break;
+    case "DraftPassed": {
+      const [count, to] = (e.Detail ?? "|").split("|");
+      const dest = n.seat(to);
+      t = `passed ${count === "1" ? "1 card" : `${count} cards`} to ${dest === "You" ? "you" : dest}`;
+      break;
+    }
+    case "DraftEnded": return `The draft is over: each player holds ${k === 1 ? "1 Action card" : `${k} Action cards`}`;
     case "DeedGained": t = "earned a Deed"; break;
     case "DeedLost": t = "gave up a Deed"; break;
     case "ClansPlaced": t = `placed ${clans(k)} in ${where}`; break;

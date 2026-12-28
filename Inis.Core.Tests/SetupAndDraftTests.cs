@@ -48,6 +48,49 @@ public class SetupAndDraftTests
     }
 
     [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void Draft_Writes_Log_Events_Without_Leaking_Picks(int n)
+    {
+        var engine = GameEngine.Create("g", 7, Seats(n));
+        var events = new List<GameEvent>(engine.LastEvents); // round 1 header from setup
+        var guard = 0;
+        while (engine.Pending?.Kind == PendingKind.Draft)
+        {
+            events.AddRange(engine.Apply(engine.LegalMoves()[0]));
+            Assert.True(guard++ < 500, "Draft did not terminate.");
+        }
+
+        var keepCounts = n == 2 ? new[] { 1, 2 } : new[] { 1, 2, 3 };
+        var subDrafts = n == 2 ? 2 : 1;
+        Assert.Equal(keepCounts.Length * subDrafts, events.Count(e => e.Kind == "DraftRound"));
+        Assert.Equal("1|1", events.First(e => e.Kind == "DraftRound").Detail);
+        // One DraftKept per pick, each naming the card kept.
+        Assert.Equal(keepCounts.Sum() * subDrafts * n, events.Count(e => e.Kind == "DraftKept"));
+        Assert.All(events.Where(e => e.Kind == "DraftKept"), e => Assert.NotNull(e.CardId));
+        // Every seat passes its leftovers once per round, to another player; never a card id.
+        var passes = events.Where(e => e.Kind == "DraftPassed").ToList();
+        Assert.Equal(keepCounts.Length * subDrafts * n, passes.Count);
+        Assert.All(passes, e =>
+        {
+            Assert.Null(e.CardId);
+            var parts = e.Detail!.Split('|');
+            Assert.True(int.Parse(parts[0]) > 0);
+            Assert.NotEqual(e.PlayerId, parts[1]);
+        });
+        var end = Assert.Single(events, e => e.Kind == "DraftEnded");
+        Assert.Equal(n == 2 ? "6" : "4", end.Detail);
+
+        // Redaction: only the picker learns which card they kept.
+        var kept = events.First(e => e.Kind == "DraftKept");
+        var other = engine.State.Players.First(p => p.PlayerId != kept.PlayerId).PlayerId;
+        Assert.Equal(kept.CardId, Inis.Core.Net.PlayerView.RedactEvent(kept, kept.PlayerId).CardId);
+        Assert.Null(Inis.Core.Net.PlayerView.RedactEvent(kept, other).CardId);
+        Assert.Null(Inis.Core.Net.PlayerView.RedactEvent(kept, null).CardId);
+    }
+
+    [Theory]
     [InlineData(3)]
     [InlineData(4)]
     public void Draft_Gives_Each_Player_Four_Action_Cards(int n)

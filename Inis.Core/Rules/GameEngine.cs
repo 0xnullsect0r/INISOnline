@@ -243,6 +243,7 @@ public sealed partial class GameEngine
             LeftoverDeck = deck,
         };
         State.Pending = new PendingDecision { Kind = PendingKind.Draft, PlayerId = State.Players[State.BrennIndex].PlayerId };
+        EmitDraftRound();
     }
 
     /// <summary>Decides whether an Action card belongs in the deck for this game's content set.</summary>
@@ -277,6 +278,8 @@ public sealed partial class GameEngine
             ?? throw new InvalidOperationException("No card to draft.");
         if (!hand.Remove(card)) throw new InvalidOperationException("Card not available to draft.");
         d.Held[seat].Add(card);
+        // Which card was kept is private to the picker (PlayerView.RedactEvent).
+        Emit("DraftKept", State.Players[seat].PlayerId, card);
 
         var keep = d.KeepCounts[d.Round];
         if (d.Held[seat].Count < keep)
@@ -319,6 +322,9 @@ public sealed partial class GameEngine
         {
             var dest = NextSeat(i);
             newHands[dest].AddRange(passed[i]);
+            // Public: how many cards went to whom (never which).
+            if (passed[i].Count > 0)
+                Emit("DraftPassed", State.Players[i].PlayerId, Detail: $"{passed[i].Count}|{State.Players[dest].PlayerId}");
         }
         // Combine received cards with the cards held this round.
         for (var i = 0; i < n; i++)
@@ -336,6 +342,14 @@ public sealed partial class GameEngine
         }
         d.PickerSeat = State.BrennIndex;
         State.Pending = DraftPending(State.BrennIndex);
+        EmitDraftRound();
+    }
+
+    /// <summary>Public "draft round N: each player keeps K" line (Detail = "round|keep", 1-based).</summary>
+    private void EmitDraftRound()
+    {
+        var d = State.Draft!;
+        Emit("DraftRound", Detail: $"{d.Round + 1}|{d.KeepCounts[d.Round]}");
     }
 
     private void FinishSubDraft()
@@ -354,11 +368,13 @@ public sealed partial class GameEngine
             d.Round = 0;
             d.PickerSeat = State.BrennIndex;
             State.Pending = DraftPending(State.BrennIndex);
+            EmitDraftRound();
             return;
         }
 
         // Draft complete: drafted action cards go into hands; begin the Season.
         for (var i = 0; i < n; i++) State.Players[i].Hand.AddRange(d.Accumulated[i]);
+        Emit("DraftEnded", Detail: d.Accumulated[0].Count.ToString());
         State.Draft = null;
         // Cathbad's Word may swap a card with the set-aside one before the Season starts.
         State.Reaction = new ReactionWindow
