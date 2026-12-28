@@ -22,6 +22,12 @@ contract, conventions); this file tracks the publishing work and what is really 
   (cc76a62). Verified on prod: /api/health 200, portrait UI game and online game passed. TestFlight 2000499 in the
   public group (beta review queued). App Store 2.0.3 review keeps build 2000399; send 2.0.4 as the next App Store
   version after 2.0.3 is decided.
+- **Play (checked 2026-12-28 via the API, service account `inis-play-release`, key in Proton Pass "INIS Online
+  Play service account (JSON key)" and repo secret `PLAY_SERVICE_ACCOUNT_JSON`)**: app exists; internal and alpha
+  both v2.0.4 (2000499, internal moved up from 1.2.0 today); production empty. The Dec 10 "Blocked / for Ari"
+  section is resolved (Chromium on AriPC works: the Playwright prod games run on it).
+- **ASC scripts**: `tools/asc_version.py` (status/create/submit an App Store version) and `tools/asc_testflight.py`
+  (newest build → public group + beta review). A 3-hourly watcher in the builder session checks 2.0.3's review.
 - Everything below is history, newest first; where it disagrees with this block, this block wins.
 
 ## 2026-12-27 evening (Claude Code): v2.0.3 to the App Store, Seasons labelled experimental
@@ -339,7 +345,7 @@ replaced by a web client. Engine (`Inis.Core`), AI, server, protocol, store ids 
   TestFlight. Also needed in App Store Connect: the app record (bundle id above), age rating,
   privacy labels (same facts as Play's data safety), screenshots, review notes.
 
-### Blocked / for Ari
+### Blocked / for Ari (RESOLVED, kept as history: app created, key in the repo secret and Proton Pass, tracks live)
 
 - **Play Console (needs Ari or a working browser)**: create the app, grant the existing Play
   service account access, add its JSON key as `PLAY_SERVICE_ACCOUNT_JSON`, upload the first AAB
