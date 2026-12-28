@@ -24,7 +24,18 @@ while (Date.now() - t0 < 600_000) {
     // Season turn: sometimes pass instead of playing, like a person would.
     const pass = p.locator(".moves .btn", { hasText: /^Pass$/ });
     if (actions % 5 === 4 && await pass.count()) await pass.click();
-    else await p.locator(".hand .card:not(:disabled)").first().click({ position: { x: 10, y: 30 } }); // a fan shows each card's left edge
+    else {
+      // Tap where a person could: a point of the card that is on top (cards overlap in the fan).
+      const at = await p.locator(".hand .card:not(:disabled)").first().evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        for (let y = r.top + 12; y < Math.min(r.bottom, innerHeight) - 2; y += 8)
+          for (let x = Math.max(r.left, 0) + 4; x < Math.min(r.right, innerWidth) - 2; x += 6)
+            if (el.contains(document.elementFromPoint(x, y))) return { x, y };
+        return null;
+      });
+      if (!at) throw new Error("a playable hand card has no tappable point on screen");
+      await p.mouse.click(at.x, at.y);
+    }
     acted = true;
   } else if (await p.locator(".picked").count()) {
     const tiles = p.locator(".tile.pickable");
