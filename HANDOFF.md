@@ -3,6 +3,22 @@
 Newest entry first. `transfer.md` is the older, deeper design handoff (phases, engine
 contract, conventions); this file tracks the publishing work and what is really done.
 
+## 2026-12-27 (Claude Code): v2.0.2 (draft in the game log) released and deployed
+
+- **Draft log** (b9b17c9): the engine emits `DraftRound`, `DraftKept` (card redacted for everyone but the picker in
+  `PlayerView.RedactEvent`), `DraftPassed` (count + recipient only) and `DraftEnded`; `web/src/game/text.ts` renders
+  them. Round 1 of a new game has no header line (that draft starts during game creation, before any client
+  listens). Tests: Inis.Core 106/106, INISServer 9/9.
+- **v2.0.2** release run 52194859302 green: GitHub release (9 assets), Play alpha upload, TestFlight build 2000299
+  VALID, added to "INIS beta (public link)" and submitted for beta review (WAITING_FOR_REVIEW).
+- **Prod server v2.0.2** on Web (`.env.pre-inis-v2.0.2` backup; roll back by restoring it and
+  `docker compose up -d inis-server`). Verified: /api/health 200, the /play bundle has the draft lines,
+  `web/tests/play-online.mjs` full online game on prod: 318 actions, no errors.
+- Store state audited: App Store 2.0.1 READY_FOR_SALE (not resubmitted for 2.0.2; the change is small, ship it with
+  the next App Store version); TestFlight 2000199 beta APPROVED; Play alpha 2.0.1 → 2.0.2; Play production empty
+  (needs 12+ testers for 14 days, Ari); Play internal still 1.2.0 (unused).
+- aricummings.com main run 52063277734 (port clash) re-run.
+
 ## 2026-12-26 (Claude Code): App Store 2.0.1 live, site switched
 
 - **INIS Online 2.0.1 is live on the App Store** since 2026-12-25: https://apps.apple.com/app/id6783459844
