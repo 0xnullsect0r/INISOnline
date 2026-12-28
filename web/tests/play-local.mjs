@@ -24,7 +24,7 @@ while (Date.now() - t0 < 600_000) {
     // Season turn: sometimes pass instead of playing, like a person would.
     const pass = p.locator(".moves .btn", { hasText: /^Pass$/ });
     if (actions % 5 === 4 && await pass.count()) await pass.click();
-    else await p.locator(".hand .card:not(:disabled)").first().click();
+    else await p.locator(".hand .card:not(:disabled)").first().click({ position: { x: 10, y: 30 } }); // a fan shows each card's left edge
     acted = true;
   } else if (await p.locator(".picked").count()) {
     const tiles = p.locator(".tile.pickable");

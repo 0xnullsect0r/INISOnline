@@ -112,7 +112,7 @@ export function Table({ game, cat, onExit }: { game: GameView; cat: Catalogue; o
         <ClaimMeter state={state} me={me} />
       </aside>
 
-      <footer className="hand" aria-label="Your hand">
+      <footer className="hand" aria-label="Your hand" style={{ ["--n" as string]: Math.max(1, me.Hand.filter((c) => c !== HIDDEN).length) }}>
         {me.Hand.filter((c) => c !== HIDDEN).map((cid, i) => {
           const canPlay = playable.some((m) => m.CardId === cid) && pendingKind === "SeasonTurn";
           return (

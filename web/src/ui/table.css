@@ -94,7 +94,10 @@
   height: 84px;
   overflow: visible; z-index: 4;
 }
-.hand .card { margin: 0 -10px; transform: translateY(14px) rotate(calc((var(--i) - 2) * 1.5deg)); }
+/* Overlap grows with the hand so the whole fan fits the row (margin % is of the row's width). */
+.hand { --w: 112px; }
+.hand .card { flex-shrink: 0; margin: 0 min(-10px, calc((100% / var(--n, 5) - var(--w)) / 2)); transform: translateY(14px) rotate(calc((var(--i) - 2) * 1.5deg)); }
+.hand .card:not(:disabled) { z-index: 1; }
 @media (hover: hover) { .hand .card:not(:disabled):hover { transform: translateY(-10px); z-index: 2; } }
 .hand .card.selected { transform: translateY(-40px); z-index: 3; }
 .hand .empty { color: var(--text-3); font-size: var(--t-sm); align-self: center; }
@@ -136,7 +139,7 @@
   .feed { max-width: 46%; }
   .feed li { font-size: var(--t-xs); padding: 2px 6px; }
   .prompt h2 { font-size: var(--t-md); }
-  .hand { height: 56px; }
+  .hand { height: 56px; --w: 104px; }
   .hand .card { width: 104px; height: 146px; transform: translateY(8px) rotate(calc((var(--i) - 2) * 1.5deg)); }
   .hand .card .name { font-size: 14px; }
   .hand .card.selected { transform: translateY(-28px); }
