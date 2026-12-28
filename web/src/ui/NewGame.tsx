@@ -50,7 +50,8 @@ export function NewGame({ onStart, onBack }: { onStart: (s: NewGameSpec) => void
         <p className="note">Tap a seat to switch between a person and the computer. Several people share this device and pass it around.</p>
       </section>
       <section>
-        <label className="toggle"><input type="checkbox" checked={seasons} onChange={(e) => setSeasons(e.target.checked)} /> Seasons of Inis cards and a fifth clan</label>
+        <label className="toggle"><input type="checkbox" checked={seasons} onChange={(e) => setSeasons(e.target.checked)} /> Seasons of Inis cards and a fifth clan (experimental)</label>
+        {seasons ? <p className="note">Experimental: two of the expansion&apos;s four new Action cards play with provisional effects, the other two are missing (extra base cards fill the deck), and the season board, harbours and sea travel are not in yet.</p> : null}
       </section>
       <footer><button className="btn btn-primary big" onClick={start}>Start the game</button></footer>
     </div>

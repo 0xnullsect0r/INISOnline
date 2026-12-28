@@ -102,7 +102,7 @@ Cards" transcription and the clarifications approved by Christian Martinez.
   Sanctuary, Scouts & Spies*, Warlord, Emissaries*, Raid* (*4-player only). The earlier
   "Coalition" and "The King and the Land" were not real cards and were removed; Emissaries and
   Raid moved from the expansion to the base deck.
-- [~] **Seasons of Inis Action cards:** the expansion adds 4 new cards (5th player) and replaces
+- [~] **Seasons of Inis Action cards** (the option is labelled experimental in the new-game screen): the expansion adds 4 new cards (5th player) and replaces
   Exploration and Druid. Only Clans' Harmony and Fili are present, with provisional effects; a
   5-player Seasons deck is topped up with extra base cards until the other two are known.
 - [x] **Advantage cards (16)** and **Epic Tales (30):** every effect verified; texts paraphrased.
