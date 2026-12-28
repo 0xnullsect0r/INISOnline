@@ -3,6 +3,34 @@
 Newest entry first. `transfer.md` is the older, deeper design handoff (phases, engine
 contract, conventions); this file tracks the publishing work and what is really done.
 
+## Current state (2026-12-27, keep this block up to date)
+
+- **Stores**: App Store 2.0.1 live, 2.0.3 WAITING_FOR_REVIEW (goes live by itself on approval); TestFlight public link
+  `https://testflight.apple.com/join/QeVQYKF5`; Play closed test (alpha) gets every `vX.Y.Z` tag; Play production
+  empty: needs 12+ testers opted in 14 days in a row, then "Apply for production" (Ari, Play Console u/1 in Brave).
+- **Prod**: `INIS_SERVER_IMAGE` on Web pins the server (it also serves `/play`); bump it after each tag
+  (`.env.pre-inis-vX` backups). Site copy: `project:inis` via `~/.cache/inis-site/publish-inis*.mjs`.
+- **Seasons of Inis**: labelled experimental in the new-game screen. Two 5th-player cards provisional, two
+  unknown; Gates of Tír na nÓg not modelled. `origin/claude/finish-project` (497823d, season wheel/harbours/
+  sea travel) must NOT be cherry-picked: built on the removed reaction framework (`ReactionState`,
+  `GameEngine.Reactions.cs`), conflicts across EffectRegistry/GameEngine, and its festival/season effects are
+  invented (the Season reference card text was never sourced). Porting = rewrite on `ReactionWindow` + `HexGrid`
+  once the Season card and the 6 new territories' effects are sourced; plus web tiles, harbour/island drawing,
+  season wheel, festival and sea-move UI.
+- Everything below is history, newest first; where it disagrees with this block, this block wins.
+
+## 2026-12-27 evening (Claude Code): v2.0.3 to the App Store, Seasons labelled experimental
+
+- 9a742b1: the new-game toggle reads "Seasons of Inis cards and a fifth clan (experimental)" with a note on what is
+  provisional or missing (docs/rules.md says so too). Researched card effects from 2026-12-24 never confirmed the
+  two missing cards, so the option stays experimental rather than getting guessed effects.
+- **v2.0.3** tagged (release run 52220168037); prod server on v2.0.3 (`.env.pre-inis-v2.0.3`), /api/health 200,
+  /play bundle carries the label. iOS build 2000399 VALID.
+- **App Store 2.0.3** created via the ASC API (build 2000399, What's New set, AFTER_APPROVAL) and submitted:
+  review submission 633728a5, WAITING_FOR_REVIEW. 2.0.2 was never sent to the App Store; 2.0.3 contains it.
+- TestFlight: 2000299 (2.0.2) and 2000399 (2.0.3) in "INIS beta (public link)", both WAITING_FOR_REVIEW.
+- Seasons branch assessment recorded in Current state; `brand-icons` branch deleted (PR #2 closed, files gone).
+
 ## 2026-12-27 (Claude Code): v2.0.2 (draft in the game log) released and deployed
 
 - **Draft log** (b9b17c9): the engine emits `DraftRound`, `DraftKept` (card redacted for everyone but the picker in
@@ -104,6 +132,8 @@ replaced by a web client. Engine (`Inis.Core`), AI, server, protocol, store ids 
   release of the new client** (versionCode 2000099 > 1020599).
 - Not done yet: Tauri desktop, `/play` on the site, LAN (dropped for now), App Store resubmission
   (still needs Ari's iPhone recording; record it on v2.0.0).
+
+## History before the web client (superseded where it mentions Godot, LAN, 1.x builds)
 
 ## 2026-12-12 (Claude Code): card rules pass, hex island, v1.2.5; App Store 2.1 rejection
 
