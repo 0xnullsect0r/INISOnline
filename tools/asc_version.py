@@ -2,7 +2,7 @@
 import sys, json; sys.path.insert(0, __import__("os").path.dirname(__file__))
 from asc_api import get, req
 APP = "6783459844"; VER = sys.argv[2] if len(sys.argv) > 2 else "2.0.3"; step = sys.argv[1]
-WHATS = "The draft now shows in the game log: each round, what you kept, and how many cards went to whom (other players' picks stay hidden). The Seasons of Inis option is marked experimental while its last cards are finished."
+WHATS = __import__("os").environ.get("WHATS_NEW") or "The draft now shows in the game log: each round, what you kept, and how many cards went to whom (other players' picks stay hidden). The Seasons of Inis option is marked experimental while its last cards are finished."
 def version():
     v = [x for x in get(f"apps/{APP}/appStoreVersions", limit="5")["data"] if x["attributes"]["versionString"] == VER]
     return v[0] if v else None

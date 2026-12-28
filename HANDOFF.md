@@ -5,7 +5,7 @@ contract, conventions); this file tracks the publishing work and what is really 
 
 ## Current state (2026-12-27, keep this block up to date)
 
-- **Stores**: App Store 2.0.1 live, 2.0.3 WAITING_FOR_REVIEW (goes live by itself on approval); TestFlight public link
+- **Stores**: App Store **2.0.3 live** (approved 2026-12-28 15:37 UTC); **2.0.4** (build 2000499) WAITING_FOR_REVIEW, submission 2128847c, goes live by itself; TestFlight public link
   `https://testflight.apple.com/join/QeVQYKF5`; Play closed test (alpha) gets every `vX.Y.Z` tag; Play production
   empty: needs 12+ testers opted in 14 days in a row, then "Apply for production" (Ari, Play Console u/1 in Brave).
 - **Prod**: `INIS_SERVER_IMAGE` on Web pins the server (it also serves `/play`); bump it after each tag
@@ -19,15 +19,14 @@ contract, conventions); this file tracks the publishing work and what is really 
   season wheel, festival and sea-move UI.
 - **v2.0.4** (release run 52231660419 green; prod server v2.0.4, `.env.pre-inis-v2.0.4`): hand-fan fix 6ec8132
   (portrait phones: big hands overflowed, leftmost cards unreachable) + UI test taps where a card is on top
-  (cc76a62). Verified on prod: /api/health 200, portrait UI game and online game passed. TestFlight 2000499 in the
-  public group (beta review queued). App Store 2.0.3 review keeps build 2000399; send 2.0.4 as the next App Store
-  version after 2.0.3 is decided.
+  (cc76a62). Verified on prod: /api/health 200, portrait UI game and online game passed. TestFlight 2000199-2000499 all beta APPROVED;
+  the public link serves 2000499 (2.0.4).
 - **Play (checked 2026-12-28 via the API, service account `inis-play-release`, key in Proton Pass "INIS Online
   Play service account (JSON key)" and repo secret `PLAY_SERVICE_ACCOUNT_JSON`)**: app exists; internal and alpha
   both v2.0.4 (2000499, internal moved up from 1.2.0 today); production empty. The Dec 10 "Blocked / for Ari"
   section is resolved (Chromium on AriPC works: the Playwright prod games run on it).
 - **ASC scripts**: `tools/asc_version.py` (status/create/submit an App Store version) and `tools/asc_testflight.py`
-  (newest build → public group + beta review). A 3-hourly watcher in the builder session checks 2.0.3's review.
+  (newest build → public group + beta review). A 3-hourly watcher in the builder session checks 2.0.4's review. `WHATS_NEW=... tools/asc_version.py create X && ... submit X`.
 - Everything below is history, newest first; where it disagrees with this block, this block wins.
 
 ## 2026-12-27 evening (Claude Code): v2.0.3 to the App Store, Seasons labelled experimental
