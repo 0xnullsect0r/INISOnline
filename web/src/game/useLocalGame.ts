@@ -1,6 +1,7 @@
 // Drives a local game (vs AI / hotseat) on the WebAssembly engine.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LocalEngine, type NewGameSpec } from "../engine/engine";
+import { openingDraftLine } from "./text";
 import type { GameEvent, GameState, Move } from "./types";
 
 export interface GameView {
@@ -52,7 +53,13 @@ export function useLocalGame(spec: NewGameSpec | null): GameView | null {
   useEffect(() => {
     if (!spec) return;
     let dead = false;
-    LocalEngine.create(spec).then((e) => { if (dead) e.dispose(); else { engine.current = e; setTick((t) => t + 1); } });
+    LocalEngine.create(spec).then((e) => {
+      if (dead) { e.dispose(); return; }
+      engine.current = e;
+      const opening = openingDraftLine(e.view(null));
+      if (opening) log.current.push({ id: nextId.current++, e: opening });
+      setTick((t) => t + 1);
+    });
     return () => { dead = true; engine.current?.dispose(); engine.current = null; log.current = []; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spec]);

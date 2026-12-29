@@ -1,5 +1,12 @@
 // Human-readable moves and events (ported from the Godot client's MoveText).
-import type { Catalogue, GameEvent, Move, PendingKind } from "./types";
+import type { Catalogue, GameEvent, GameState, Move, PendingKind } from "./types";
+
+/** The engine's "draft round" line for a draft already under way when a log starts (a new game's first draft
+ *  starts during setup, before anyone listens; or rejoining mid-draft). Null when there is nothing to add. */
+export function openingDraftLine(state: GameState): GameEvent | null {
+  const d = state.Draft;
+  return d ? { Kind: "DraftRound", Detail: `${d.Round + 1}|${d.KeepCounts[d.Round]}` } : null;
+}
 
 export interface Names {
   seat: (playerId: string) => string;

@@ -1,6 +1,7 @@
 // An online game over the server's WebSocket, exposed with the same shape as a local game.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { wsToken, wsUrl } from "./api";
+import { openingDraftLine } from "../game/text";
 import type { GameView } from "../game/useLocalGame";
 import type { GameEvent, GameState, Move } from "../game/types";
 
@@ -32,7 +33,12 @@ export function useOnlineGame(gameId: string | null): (GameView & { status: Stat
         const p = env.payload ?? {};
         switch (env.type) {
           case "Hello": meRef.current = p.playerId; setMe(p.playerId); break;
-          case "StateSync": setState(p as GameState); break;
+          case "StateSync": {
+            const opening = events.current.length ? null : openingDraftLine(p as GameState);
+            if (opening) events.current.push({ id: nextId.current++, e: opening });
+            setState(p as GameState);
+            break;
+          }
           case "TurnPrompt": setLegal(p.playerId === meRef.current ? (p.legalMoves as Move[]) : []); break;
           case "Event":
             events.current.push({ id: nextId.current++, e: p as GameEvent });
