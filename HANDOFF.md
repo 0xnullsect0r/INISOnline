@@ -21,6 +21,10 @@ contract, conventions); this file tracks the publishing work and what is really 
   (portrait phones: big hands overflowed, leftmost cards unreachable) + UI test taps where a card is on top
   (cc76a62). Verified on prod: /api/health 200, portrait UI game and online game passed. TestFlight 2000199-2000499 all beta APPROVED;
   the public link serves 2000499 (2.0.4).
+- **v2.0.5** (cb06999, release run 52432593255 green; prod server v2.0.5, `.env.pre-inis-v2.0.5`): a game's log
+  opens with "Draft round N" when it starts mid-draft (new game, rejoin), closing the round-1 gap. Verified on prod:
+  health 200, new game shows "Draft round 1: each player keeps 1 card", online game passed (486 actions).
+  TestFlight 2000599 in the public group, beta review queued. App Store stays on the 2.0.4 review; send 2.0.5 after.
 - **Play (checked 2026-12-28 via the API, service account `inis-play-release`, key in Proton Pass "INIS Online
   Play service account (JSON key)" and repo secret `PLAY_SERVICE_ACCOUNT_JSON`)**: app exists; internal and alpha
   both v2.0.4 (2000499, internal moved up from 1.2.0 today); production empty. The Dec 10 "Blocked / for Ari"
